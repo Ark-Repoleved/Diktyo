@@ -2,7 +2,7 @@
 
 English | [繁體中文](README.zh-TW.md)
 
-The name is short for the Greek ΔΙΚΤΥΟΝ ΟΥΡΑΝΟΥ ("net of the sky"); ΔΙΚΤΥΟ means "net".
+The name is short for the Greek ΔΙΚΤΥΟΝ ΟΥΡΑΝΟΥ ("Skynet"); ΔΙΚΤΥΟ means "net".
 
 A global situation dashboard built on official and other large, stable data sources. It is a slimmed-down
 Rust rewrite based on [World Monitor](https://github.com/koala73/worldmonitor).
