@@ -148,6 +148,9 @@ impl Source for Gdacs {
         if ok == 0 {
             bail!("GDACS 所有類型都抓取失敗：{}", failed.join("；"));
         }
+        if !failed.is_empty() {
+            tracing::warn!(source = META.id, "部分類型抓取失敗：{}", failed.join("；"));
+        }
         events.sort_by(|a, b| b.severity.cmp(&a.severity).then(b.time.cmp(&a.time)));
         Ok(Payload { events, extra: json!({ "failed_types": failed }), ..Default::default() })
     }

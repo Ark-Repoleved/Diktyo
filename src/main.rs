@@ -20,7 +20,7 @@ fn env(key: &str) -> Option<String> {
 
 fn print_help() {
     println!(
-        "ΔΙΚΤΥΟ (diktyo) {}\n\n用法：\n  diktyo            啟動服務（抓取 + API + 網頁）\n  diktyo --once     每個來源各抓一次，印出結果後結束\n  diktyo --list     列出所有來源\n\n環境變數：\n  DIKTYO_BIND        監聽位址（預設 127.0.0.1:8080）\n  DIKTYO_DATA_DIR    快取目錄（預設 ./data；設為 none 則不落地）\n  DIKTYO_USER_AGENT  對外請求的 User-Agent，建議附上聯絡信箱（NOAA 要求）\n  DIKTYO_DISABLE     要停用的來源 id，以逗號分隔\n  DIKTYO_NO_FETCH    設為 1 時不對外抓取，只提供磁碟快取\n  UCDP_ACCESS_TOKEN  UCDP 存取權杖；沒設定時 ucdp_events 停用",
+        "ΔΙΚΤΥΟ (diktyo) {}\n\n用法：\n  diktyo            啟動服務（抓取 + API + 網頁）\n  diktyo --once     每個來源各抓一次，印出結果後結束\n  diktyo --list     列出所有來源\n\n環境變數：\n  DIKTYO_BIND        監聽位址（預設 127.0.0.1:8787）\n  DIKTYO_DATA_DIR    快取目錄（預設 ./data；設為 none 則不落地）\n  DIKTYO_USER_AGENT  對外請求的 User-Agent，建議附上聯絡信箱（NOAA 要求）\n  DIKTYO_DISABLE     要停用的來源 id，以逗號分隔\n  DIKTYO_NO_FETCH    設為 1 時不對外抓取，只提供磁碟快取\n  UCDP_ACCESS_TOKEN  UCDP 存取權杖；沒設定時 ucdp_events 停用",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -103,7 +103,7 @@ async fn main() -> Result<()> {
         scheduler::spawn(active, http, store.clone());
     }
 
-    let bind = env("DIKTYO_BIND").unwrap_or_else(|| "127.0.0.1:8080".to_string());
+    let bind = env("DIKTYO_BIND").unwrap_or_else(|| "127.0.0.1:8787".to_string());
     let app = api::router(api::AppState { store, sources: Arc::new(metas), started: chrono::Utc::now(), disabled: Arc::new(missing) });
     let listener = tokio::net::TcpListener::bind(&bind).await.with_context(|| format!("無法監聽 {bind}"))?;
     tracing::info!("儀表板：http://{bind}/   健康狀態：http://{bind}/api/health");

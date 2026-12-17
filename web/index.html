@@ -4,156 +4,169 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ΔΙΚΤΥΟ｜全球情勢儀表板</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4 L29 27 H3 Z' fill='none' stroke='%23a3236e' stroke-width='3.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23060b10'/%3E%3Cpath d='M16 6 L27 25 H5 Z' fill='none' stroke='%239fe0ee' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/assets/leaflet.css">
 <script>
-  // 在第一次繪製前決定主題與語言，避免閃爍
+  // 在第一次繪製前決定主題與語言，避免閃爍。預設為夜間值勤用的深色。
   (function () {
     var store = {};
-    try { store.theme = localStorage.getItem('diktyo.theme'); store.lang = localStorage.getItem('diktyo.lang'); } catch (e) {}
-    var q = new URLSearchParams(location.search).get('lang');
-    var lang = q === 'en' || q === 'zh' ? q : store.lang || ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en');
-    var theme = store.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    try { store.theme = localStorage.getItem('diktyo.theme2'); store.lang = localStorage.getItem('diktyo.lang'); } catch (e) {}
+    var q = new URLSearchParams(location.search);
+    var ql = q.get('lang'), qt = q.get('theme');
+    var lang = ql === 'en' || ql === 'zh' ? ql : store.lang || ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en');
+    var theme = qt === 'light' || qt === 'dark' ? qt : store.theme || 'dark';
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.lang = lang;
     document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
   })();
 </script>
 <style>
-  @font-face { font-family: "Sofia Sans"; font-weight: 400; font-display: swap; src: url(/assets/sofia-sans-400.woff2) format("woff2"); }
-  @font-face { font-family: "Sofia Sans"; font-weight: 600; font-display: swap; src: url(/assets/sofia-sans-600.woff2) format("woff2"); }
-  @font-face { font-family: "Sofia Sans XC"; font-weight: 600; font-display: swap; src: url(/assets/sofia-sans-xc-600.woff2) format("woff2"); }
-  @font-face { font-family: "Sofia Sans XC"; font-weight: 700; font-display: swap; src: url(/assets/sofia-sans-xc-greek-700.woff2) format("woff2"); unicode-range: U+0370-03FF; }
+  @font-face { font-family: "Sofia Sans"; font-weight: 400; font-display: swap; src: url(/assets/sofia-400.woff2) format("woff2"); }
+  @font-face { font-family: "Sofia Sans"; font-weight: 700; font-display: swap; src: url(/assets/sofia-700.woff2) format("woff2"); }
+  @font-face { font-family: "Sofia Sans Extra Condensed"; font-weight: 700; font-display: swap; src: url(/assets/sofia-xc-700.woff2) format("woff2"); }
 
-  /* 白天海圖 */
+  /* 夜間值勤：介面本身不用彩色，顏色只留給資料 */
   :root {
-    --sea: #dbe8ee; --land: #f1ead6; --coast: #cbbf9e; --grid: rgba(20, 40, 54, .09);
-    --paper: #f8fafb; --sunk: #eef3f5; --ink: #142836; --muted: #5a6c78; --faint: #8797a2;
-    --rule: #d6e0e4; --rule-strong: #b9c8cf;
-    --accent: #a3236e; --accent-wash: rgba(163, 35, 110, .09);
-    --s0: #93a2ab; --s1: #5d86a8; --s2: #f0ad12; --s3: #f18a59; --s4: #dc3c3d;
-    --bar-pos: #5d86a8; --bar-neg: #d98a2b; --marker-ring: rgba(20, 40, 54, .55);
-    --ok: #14803a; --warn: #a86a00; --bad: #c22f30;
-    --cond: "Sofia Sans XC", "Sofia Sans", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    --void: #0a141c; --land: #1c2e39; --coast: #456576; --grid: rgba(150, 190, 210, .09);
+    --panel: #0a1218; --raise: #101b23; --ink: #dde7ec; --muted: #8a9eaa; --faint: #5b707d;
+    --rule: #1a2832; --rule-strong: #2b3f4c;
+    --signal: #9fe0ee; --signal-wash: rgba(159, 224, 238, .09);
+    --s0: #5f7684; --s1: #4c9be8; --s2: #f0d02a; --s3: #f58231; --s4: #ef3f5f;
+    --marker-ring: rgba(3, 8, 12, .8); --night: rgba(0, 3, 6, .4); --term: rgba(159, 224, 238, .3);
+    --ok: #4cc98a; --warn: #e8b93a; --bad: #f0606e;
     --sans: "Sofia Sans", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
-    color-scheme: light;
-  }
-  /* 夜間海圖 */
-  :root[data-theme="dark"] {
-    --sea: #0c1d2a; --land: #192d3c; --coast: #2b4558; --grid: rgba(180, 210, 225, .07);
-    --paper: #0f2231; --sunk: #0b1a26; --ink: #e2ebef; --muted: #91a6b2; --faint: #687f8d;
-    --rule: #1f3647; --rule-strong: #2e4a5e;
-    --accent: #e27ab6; --accent-wash: rgba(226, 122, 182, .12);
-    --s0: #6c8290; --s1: #6f9cc0; --bar-pos: #6f9cc0; --bar-neg: #e09a45; --marker-ring: rgba(5, 14, 20, .7);
-    --ok: #4fc47b; --warn: #f0ad12; --bad: #f06a6a;
+    --mono: var(--sans);
+    --display: "Sofia Sans Extra Condensed", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
     color-scheme: dark;
+  }
+  /* 日間 */
+  :root[data-theme="light"] {
+    --void: #dbe4ea; --land: #f7f9fa; --coast: #9fb0bb; --grid: rgba(16, 29, 38, .08);
+    --panel: #fbfcfd; --raise: #eef2f5; --ink: #101d26; --muted: #556874; --faint: #8494a0;
+    --rule: #d6dfe5; --rule-strong: #b4c2cb;
+    --signal: #0b6b82; --signal-wash: rgba(11, 107, 130, .08);
+    --s0: #8b9aa4; --s1: #2f7fd0; --s2: #d9aa00; --s3: #e8691c; --s4: #d92a52;
+    --marker-ring: rgba(16, 29, 38, .6); --night: rgba(16, 29, 38, .14); --term: rgba(11, 107, 130, .35);
+    --ok: #14803a; --warn: #9a6a00; --bad: #c2264a;
+    color-scheme: light;
   }
 
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+  body { background: var(--panel); color: var(--ink); font: 14px/1.5 var(--sans); display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
   a { color: inherit; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
-  a:hover { text-decoration-color: var(--accent); }
+  a:hover { text-decoration-color: var(--signal); }
   button, select, input { font: inherit; color: inherit; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: 3px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  * { scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
 
   /* ---------- 頁首 ---------- */
-  header { display: flex; align-items: center; gap: 20px; padding: 10px 20px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+  header { display: flex; align-items: center; gap: 18px; padding: 8px 16px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
   .brand { display: flex; align-items: baseline; gap: 12px; margin: 0; font-weight: 400; }
-  .brand b { font: 700 30px/1 var(--cond); letter-spacing: .07em; }
-  .brand span { color: var(--muted); font-size: 15px; }
-  .tools { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-  .health { display: inline-flex; align-items: center; gap: 8px; background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 12px 4px 10px; cursor: pointer; color: var(--muted); font-size: 13px; }
-  .health:hover { border-color: var(--rule-strong); color: var(--ink); }
-  .health i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
-  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; padding: 2px; gap: 2px; }
-  .seg button { border: 0; background: none; border-radius: 6px; padding: 3px 10px; cursor: pointer; color: var(--muted); font-size: 13px; }
-  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-  .icon-btn { border: 1px solid var(--rule); background: none; border-radius: 8px; width: 32px; height: 30px; cursor: pointer; display: grid; place-items: center; color: var(--muted); }
-  .icon-btn:hover { color: var(--ink); border-color: var(--rule-strong); }
+  .brand .mark { display: inline-flex; align-items: baseline; font: 700 26px/1 var(--display); letter-spacing: .08em; }
+  .brand .mark svg { width: 18px; height: 18px; margin-right: 5px; flex: none; align-self: center; position: relative; top: -1px; }
+  .brand .sub { color: var(--muted); font-size: 14px; }
+  .clock { margin-left: auto; display: flex; align-items: baseline; gap: 14px; font: 13px/1 var(--mono); color: var(--muted); white-space: nowrap; }
+  .clock b { font-weight: 700; color: var(--ink); font-size: 15px; letter-spacing: .02em; }
+  .tools { display: flex; align-items: center; gap: 8px; }
+  .health { display: inline-flex; align-items: center; gap: 8px; background: none; border: 1px solid var(--rule-strong); border-radius: 6px; padding: 5px 10px; cursor: pointer; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .health:hover { color: var(--ink); border-color: var(--faint); }
+  .health i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+  .health .sync { font-family: var(--mono); color: var(--faint); }
+  .seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 6px; padding: 2px; gap: 2px; background: var(--panel); }
+  .seg button { border: 0; background: none; border-radius: 4px; padding: 3px 9px; cursor: pointer; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+  .icon-btn { border: 1px solid var(--rule-strong); background: none; border-radius: 6px; width: 32px; height: 30px; cursor: pointer; display: grid; place-items: center; color: var(--muted); }
+  .icon-btn:hover { color: var(--ink); border-color: var(--faint); }
 
-  /* ---------- 總覽列：一條儀表帶，不是四張卡片 ---------- */
-  .overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--rule); background: var(--sunk); }
-  .gauge { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; grid-template-areas: "name name" "fig fig" "bar bar" "top top"; row-gap: 6px; padding: 12px 20px 14px; border-right: 1px solid var(--rule); cursor: pointer; min-width: 0; position: relative; }
+  /* ---------- 總覽：一條讀數帶 ---------- */
+  .overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--rule); background: var(--panel); min-height: 86px; }
+  .gauge { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "num head" "num top" "bar bar"; column-gap: 14px; row-gap: 2px; align-items: center; padding: 10px 16px 11px; border-right: 1px solid var(--rule); cursor: pointer; min-width: 0; }
   .gauge:last-child { border-right: 0; }
-  .gauge:hover { background: var(--paper); }
-  .gauge[aria-pressed="true"] { background: var(--paper); box-shadow: inset 0 -3px 0 var(--accent); }
+  .gauge:hover { background: var(--raise); }
+  .gauge[aria-pressed="true"] { background: var(--signal-wash); box-shadow: inset 0 -2px 0 var(--signal); }
   .gauge:focus-visible { outline-offset: -3px; }
-  .g-name { grid-area: name; font-size: 14px; font-weight: 600; }
-  .g-fig { grid-area: fig; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-  .g-fig b { font: 600 40px/1 var(--cond); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-  .g-fig span { color: var(--muted); font-size: 13px; }
-  .g-bar { grid-area: bar; display: flex; gap: 2px; height: 6px; }
-  .g-bar i { display: block; height: 100%; border-radius: 999px; min-width: 6px; }
-  .g-bar .empty { flex: 1; background: var(--rule); }
+  .g-num { grid-area: num; font: 700 44px/1 var(--display); min-width: 1.2ch; text-align: right; }
+  .g-head { grid-area: head; display: flex; gap: 10px; align-items: baseline; min-width: 0; white-space: nowrap; }
+  .g-head strong { font-size: 14px; }
+  .g-head span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
   .g-top { grid-area: top; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .g-top em { font-style: normal; color: var(--ink); }
-  .g-figs { grid-area: fig / fig / top / top; display: grid; gap: 6px; align-content: start; }
-  .g-figs div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; border-bottom: 1px solid var(--rule); padding-bottom: 5px; }
-  .g-figs div:last-child { border-bottom: 0; }
-  .g-figs span { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .g-figs b { flex: none; }
-  .g-figs b { font: 600 22px/1 var(--cond); font-variant-numeric: tabular-nums; }
+  .g-bar { grid-area: bar; display: flex; gap: 2px; height: 4px; margin-top: 8px; }
+  .g-bar i { display: block; height: 100%; border-radius: 1px; min-width: 5px; }
+  .g-bar .empty { flex: 1; background: var(--rule); }
+  .gauge.econ { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "figs"; align-content: center; row-gap: 8px; }
+  .g-figs { grid-area: figs; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .g-figs div { min-width: 0; display: grid; gap: 4px; border-left: 1px solid var(--rule-strong); padding-left: 10px; }
+  .g-figs span { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-figs b { font: 700 24px/1 var(--display); white-space: nowrap; }
 
   /* ---------- 主體 ---------- */
-  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(360px, 1fr); }
-  .chart { position: relative; min-height: 0; border-right: 1px solid var(--rule); background: var(--sea); }
-  #map { position: absolute; inset: 0; background: var(--sea); font: inherit; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(370px, 1fr); }
+  .chart { position: relative; min-height: 0; border-right: 1px solid var(--rule); background: var(--void); }
+  #map { position: absolute; inset: 0; background: var(--void); font: inherit; }
   .map-note { position: absolute; inset: 0; display: none; place-items: center; color: var(--muted); padding: 24px; text-align: center; }
-  .layer-ctl { position: absolute; z-index: 500; top: 12px; left: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
-  .layer-ctl .seg { background: var(--paper); border-color: var(--rule-strong); }
-  .legend { position: absolute; z-index: 500; left: 12px; bottom: 12px; background: var(--paper); border: 1px solid var(--rule-strong); border-radius: 8px; padding: 8px 12px; font-size: 12px; color: var(--muted); display: grid; gap: 6px; max-width: calc(100% - 24px); }
-  .legend .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-  .legend .row span { display: inline-flex; align-items: center; gap: 5px; }
-  .sw { display: inline-block; border-radius: 50%; border: 1px solid var(--marker-ring); }
+  .layer-ctl { position: absolute; z-index: 500; top: 10px; left: 10px; right: 56px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .legend { position: absolute; z-index: 500; left: 10px; bottom: 10px; background: var(--panel); border: 1px solid var(--rule-strong); border-radius: 6px; padding: 7px 10px; font-size: 12px; color: var(--muted); display: grid; gap: 5px; max-width: calc(100% - 20px); }
+  .legend .row { display: flex; column-gap: 12px; row-gap: 3px; flex-wrap: wrap; align-items: center; }
+  .legend .row span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .sw { display: inline-block; border-radius: 50%; border: 1px solid var(--marker-ring); flex: none; }
   .sw.ring { background: none !important; border-width: 2.5px; }
+  .sw.ping { background: none !important; border: 1.5px solid var(--muted); box-shadow: 0 0 0 3px var(--panel), 0 0 0 4px var(--faint); margin: 0 4px; }
+  .sw.night { border-radius: 2px; background: var(--night) !important; border: 1px solid var(--term); }
+  .coords { position: absolute; z-index: 500; right: 8px; bottom: 26px; font: 12px/1 var(--mono); color: var(--muted); background: var(--panel); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 5px 7px; display: none; pointer-events: none; }
 
-  aside { display: flex; flex-direction: column; min-height: 0; background: var(--paper); }
-  .tabs { display: flex; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; padding: 0 12px; }
-  .tabs button { background: none; border: 0; padding: 12px 10px 10px; cursor: pointer; color: var(--muted); white-space: nowrap; border-bottom: 2px solid transparent; font-size: 14px; }
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+  .tabs { display: flex; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; padding: 0 8px; }
+  .tabs button { background: none; border: 0; padding: 11px 9px 9px; cursor: pointer; color: var(--muted); white-space: nowrap; border-bottom: 2px solid transparent; font-size: 14px; }
   .tabs button:hover { color: var(--ink); }
-  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
-  .panel { flex: 1; overflow-y: auto; padding: 4px 20px 32px; }
-  h2 { font-size: 15px; font-weight: 600; margin: 22px 0 4px; }
-  .sub { color: var(--muted); font-size: 13px; margin: 0 0 10px; display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--signal); font-weight: 700; }
+  .panel { flex: 1; overflow-y: auto; padding: 2px 16px 32px; }
+  h2 { font-size: 14px; font-weight: 700; margin: 20px 0 3px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 8px; display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; }
   .sub a { color: var(--muted); }
 
-  /* 清單列 */
+  /* 清單列：等級｜內容｜時間 */
   ul.list { list-style: none; margin: 0; padding: 0; }
-  ul.list > li { padding: 10px 0; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: start; }
-  ul.list.plain > li { grid-template-columns: 1fr; }
+  ul.list > li { padding: 9px 0; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; column-gap: 10px; align-items: start; }
+  ul.list.plain > li { grid-template-columns: minmax(0, 1fr) auto; }
   ul.list > li[data-ev] { cursor: pointer; }
-  ul.list > li[data-ev]:hover .t { color: var(--accent); }
+  ul.list > li[data-ev]:hover { background: var(--signal-wash); }
+  ul.list > li[data-ev]:hover .t { color: var(--signal); }
   .t { margin: 0; overflow-wrap: anywhere; }
-  .m { margin: 2px 0 0; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; overflow-wrap: anywhere; }
-  .tag { display: inline-block; font-size: 12px; border: 1px solid var(--rule-strong); border-radius: 4px; padding: 0 6px; color: var(--muted); }
-  .sev { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; padding-top: 1px; }
-  .sev::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--marker-ring) inset; }
+  .m { margin: 2px 0 0; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; overflow-wrap: anywhere; }
+  .when { font: 12px/1.7 var(--mono); color: var(--faint); white-space: nowrap; text-align: right; }
+  .tag { display: inline-block; font-size: 12px; border: 1px solid var(--rule-strong); border-radius: 3px; padding: 0 5px; color: var(--muted); }
+  .tag.new { border-color: var(--signal); color: var(--signal); }
+  .sev { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; padding-top: 1px; }
+  .sev::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--marker-ring) inset; flex: none; }
   .sev.ring::before { background: none; box-shadow: 0 0 0 2.5px var(--c) inset; }
   .more { color: var(--muted); font-size: 13px; padding: 12px 0 0; }
-  .empty { color: var(--muted); padding: 16px 0; }
+  .empty { color: var(--muted); padding: 14px 0; }
 
   /* 表格 */
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th, td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
   th { color: var(--muted); font-weight: 400; font-size: 13px; }
-  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .num { text-align: right; white-space: nowrap; }
   td.nowrap { white-space: nowrap; }
   td.muted { color: var(--muted); font-size: 13px; }
-  .figure { font: 600 17px/1.2 var(--cond); font-variant-numeric: tabular-nums; }
+  .figure { font: 700 14px/1.5 var(--mono); }
 
   /* 經濟排行 */
-  .controls { display: flex; gap: 8px; margin: 16px 0 6px; flex-wrap: wrap; }
-  .controls select, .controls input { background: var(--paper); border: 1px solid var(--rule-strong); border-radius: 8px; padding: 6px 10px; min-width: 0; }
+  .controls { display: flex; gap: 8px; margin: 14px 0 6px; flex-wrap: wrap; }
+  .controls select, .controls input { background: var(--raise); border: 1px solid var(--rule-strong); border-radius: 6px; padding: 6px 10px; min-width: 0; }
   .controls select { flex: 2 1 220px; }
   .controls input { flex: 1 1 140px; }
   .rank td { padding-top: 6px; padding-bottom: 6px; }
-  .rank .bar { position: relative; height: 8px; min-width: 80px; }
-  .rank .bar i { position: absolute; top: 0; height: 100%; border-radius: 4px; background: var(--bar-pos); }
-  .rank .bar i.neg { background: var(--bar-neg); }
+  .rank .bar { position: relative; height: 8px; min-width: 80px; margin-top: 7px; }
+  .rank .bar i { position: absolute; top: 0; height: 100%; border-radius: 2px; background: var(--signal); }
+  /* 負值：同色空心，位置在零線左側 */
+  .rank .bar i.neg { background: none; border: 1.5px solid var(--signal); }
   .rank .bar b { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--rule-strong); }
-  .rank .who small { color: var(--faint); margin-left: 6px; }
+  .rank .who small { color: var(--faint); margin-left: 6px; font-family: var(--mono); }
 
   /* 來源狀態 */
   .st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; }
@@ -163,48 +176,69 @@
   .err { color: var(--bad); font-size: 13px; margin: 2px 0 0; overflow-wrap: anywhere; }
   .colophon { color: var(--muted); font-size: 13px; margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--rule); }
 
-  /* Leaflet 外觀 */
-  .leaflet-container { background: var(--sea); font: inherit; }
-  .leaflet-bar a, .leaflet-bar a:hover { background: var(--paper); color: var(--ink); border-color: var(--rule); }
-  .leaflet-bar { border: 1px solid var(--rule-strong) !important; box-shadow: none !important; }
-  .leaflet-control-attribution { background: color-mix(in srgb, var(--paper) 85%, transparent) !important; color: var(--muted) !important; font-size: 11px; }
-  .leaflet-control-attribution a { color: var(--muted) !important; }
-  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--paper); color: var(--ink); box-shadow: 0 6px 24px rgba(10, 25, 35, .18); border: 1px solid var(--rule-strong); }
-  .leaflet-popup-content-wrapper { border-radius: 10px; }
-  .leaflet-popup-content { margin: 12px 14px; font-size: 14px; line-height: 1.45; }
-  .leaflet-popup-content .t { font-weight: 600; }
+  /* 地圖 */
+  .leaflet-container { background: var(--void); font: inherit; }
+  .leaflet-bar a, .leaflet-bar a:hover { background: var(--panel); color: var(--ink); border-color: var(--rule); }
+  .leaflet-bar { border: 1px solid var(--rule-strong) !important; box-shadow: none !important; border-radius: 6px !important; overflow: hidden; }
+  .leaflet-control-attribution { background: color-mix(in srgb, var(--panel) 80%, transparent) !important; color: var(--faint) !important; font-size: 11px; }
+  .leaflet-control-attribution a { color: var(--faint) !important; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--ink); box-shadow: 0 8px 28px rgba(0, 0, 0, .45); border: 1px solid var(--rule-strong); }
+  .leaflet-popup-content-wrapper { border-radius: 6px; }
+  .leaflet-popup-content { margin: 11px 13px; font-size: 14px; line-height: 1.45; }
+  .leaflet-popup-content .t { font-weight: 700; }
+  .leaflet-popup-content .fix { font: 12px/1.5 var(--mono); color: var(--faint); margin: 8px 0 0; display: flex; flex-wrap: wrap; column-gap: 12px; }
   .leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
-  .leaflet-tooltip { background: var(--ink); color: var(--paper); border: 0; box-shadow: none; font: 13px/1.35 var(--sans); padding: 4px 8px; border-radius: 6px; max-width: 280px; white-space: normal; }
+  .leaflet-tooltip { background: var(--ink); color: var(--panel); border: 0; box-shadow: none; font: 13px/1.35 var(--sans); padding: 4px 8px; border-radius: 4px; max-width: 280px; white-space: normal; }
   .leaflet-tooltip::before { display: none; }
+  /* 嚴重與危急的標記在深色底圖上加一圈光暈，遠看也找得到 */
+  :root:not([data-theme="light"]) path.mk3 { filter: drop-shadow(0 0 4px var(--s3)); }
+  :root:not([data-theme="light"]) path.mk4 { filter: drop-shadow(0 0 6px var(--s4)); }
+  /* 6 小時內的新事件：向外擴散的圓圈 */
+  .pulse i { position: absolute; left: 0; top: 0; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius: 50%; border: 1.5px solid var(--c); animation: ping 2.6s cubic-bezier(.2, .6, .4, 1) infinite; }
+  @keyframes ping { 0% { transform: scale(1); opacity: .95; } 100% { transform: scale(3.4); opacity: 0; } }
+  .reticle { color: var(--signal); }
 
-  @media (max-width: 1100px) {
+  @media (max-width: 1180px) {
+    .clock .local { display: none; }
     .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .gauge:nth-child(2) { border-right: 0; }
     .gauge:nth-child(-n+2) { border-bottom: 1px solid var(--rule); }
   }
   @media (max-width: 860px) {
     body { height: auto; }
-    header { padding: 10px 14px; gap: 10px; }
-    .brand b { font-size: 26px; }
-    .tools { margin-left: 0; width: 100%; }
-    .gauge { padding: 10px 14px 12px; }
-    .g-fig b { font-size: 32px; }
-    .g-figs b { font-size: 19px; }
-    .g-figs small { display: none; }
-    main { grid-template-columns: 1fr; grid-template-rows: 52vh auto; }
+    header { padding: 8px 12px; gap: 8px 12px; }
+    .brand .sub { display: none; }
+    .clock { margin-left: auto; }
+    .tools { width: 100%; }
+    .health { flex: 1; }
+    .gauge { padding: 9px 12px 10px; column-gap: 10px; }
+    .g-num { font-size: 30px; }
+    .g-head span { display: none; }
+    .g-figs { grid-template-columns: 1fr; gap: 3px; }
+    .g-figs div { display: flex; justify-content: space-between; align-items: baseline; border-left: 0; padding-left: 0; }
+    .g-figs b { font-size: 14px; }
+    main { grid-template-columns: 1fr; grid-template-rows: 58vh auto; }
     .chart { border-right: 0; border-bottom: 1px solid var(--rule); }
     .legend { font-size: 11px; }
-    .panel { overflow: visible; padding: 4px 14px 32px; }
+    .panel { overflow: visible; padding: 2px 12px 32px; }
+    ul.list > li { grid-template-columns: 62px minmax(0, 1fr) auto; }
   }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; scroll-behavior: auto !important; }
+    .pulse i { animation: none; transform: scale(1.9); opacity: .55; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1 class="brand"><b aria-label="ΔΙΚΤΥΟ">ΔΙΚΤΥΟ</b><span data-i18n="subtitle"></span></h1>
+  <h1 class="brand">
+    <span class="mark" role="img" aria-label="ΔΙΚΤΥΟ"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2 18.6 17.5H1.4Z" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linejoin="round"/></svg><span aria-hidden="true">IKTYO</span></span>
+    <span class="sub" data-i18n="subtitle"></span>
+  </h1>
+  <div class="clock" id="clock"><span>UTC <b id="utc">--:--:--</b></span><span class="local" id="local"></span></div>
   <div class="tools">
-    <button class="health" id="health" type="button"><i></i><span></span></button>
-    <div class="seg" role="group" id="lang" data-i18n-label="language">
+    <button class="health" id="health" type="button"><i></i><span class="label"></span><span class="sync"></span></button>
+    <div class="seg" role="group" id="lang">
       <button type="button" data-lang="zh">繁中</button>
       <button type="button" data-lang="en">EN</button>
     </div>
@@ -223,8 +257,10 @@
     <div class="layer-ctl">
       <div class="seg" role="group" id="layers"></div>
       <div class="seg" role="group" id="minsev"></div>
+      <div class="seg" role="group" id="window"></div>
     </div>
     <div class="legend" id="legend"></div>
+    <div class="coords" id="coords"></div>
   </section>
   <aside>
     <div class="tabs" role="tablist" id="tabs"></div>
@@ -240,16 +276,17 @@
   // ================= 文字 =================
   const STR = {
     zh: {
-      subtitle: '全球情勢儀表板', language: '語言', theme: '切換深淺色',
-      health: (ok, all) => `${ok}/${all} 個來源正常`, healthDown: '無法連上服務',
+      subtitle: '全球情勢儀表板', language: '語言', theme: '切換日間與夜間', local: '本地',
+      health: (ok, all) => `${ok}/${all} 來源正常`, healthDown: '無法連上服務', synced: (s) => `${s} 秒前同步`, loading: '載入中…',
       dom: { natural: '天災', security: '安全', cyber: '資安', economy: '經濟', news: '新聞' },
       tabs: { brief: '重點', natural: '天災', security: '安全', economy: '經濟', cyber: '資安', news: '新聞', sources: '來源' },
       sev: ['資訊', '注意', '警戒', '嚴重', '危急'],
-      severeEvents: '件嚴重以上事件', newKev: '個新增遭利用漏洞（7 日）',
-      eurusd: 'EUR/USD', usRate: '美國政策利率', euRate: '歐元區政策利率',
-      none: '目前沒有資料', noneMatch: '目前沒有符合條件的事件',
-      layersAll: '全部', minsev: ['全部', '警戒以上', '嚴重以上'],
-      legendShape: ['實心：天災', '空心：安全'], legendSize: '圓點愈大愈嚴重',
+      severeEvents: '件嚴重以上', newKev: '個新增遭利用漏洞（7 日）',
+      eurusd: 'EUR/USD', usRate: '美國利率', euRate: '歐元區利率',
+      none: '目前沒有資料', noneWindow: '這個時間範圍內沒有事件',
+      minsev: ['全部等級', '警戒以上', '嚴重以上'], windows: ['24 小時', '7 天', '30 天', '全部時間'], windowLabel: '時間範圍', sevLabel: '最低等級', layerLabel: '圖層',
+      legendShape: ['實心：天災', '空心：安全'], legendPulse: '擴散圈：6 小時內', legendNight: '陰影：此刻為夜間',
+      newTag: '新',
       briefTitle: '各來源的重大項目', briefSub: '警戒以上，依嚴重度排序；同一等級內輪流列出各來源，每個來源最多 3 則。',
       showing: (a, b) => `顯示 ${a} 則，共 ${b} 則`,
       natTitle: '天災事件', natUsWx: '美國氣象警報（無座標）', volcano: '火山週報（無座標）',
@@ -290,19 +327,19 @@
         mndCross: (c) => `${c} 架次越過中線或進入空識區`,
       },
       n: (v) => (v == null ? '未公布' : v),
-      ago: 'zh-Hant',
     },
     en: {
-      subtitle: 'Global situation dashboard', language: 'Language', theme: 'Switch light or dark',
-      health: (ok, all) => `${ok} of ${all} sources live`, healthDown: 'Service unreachable',
-      dom: { natural: 'Natural hazards', security: 'Security', cyber: 'Cyber', economy: 'Economy', news: 'News' },
+      subtitle: 'Global situation dashboard', language: 'Language', theme: 'Switch day or night', local: 'Local',
+      health: (ok, all) => `${ok}/${all} sources live`, healthDown: 'Service unreachable', synced: (s) => `synced ${s}s ago`, loading: 'Loading…',
+      dom: { natural: 'Hazards', security: 'Security', cyber: 'Cyber', economy: 'Economy', news: 'News' },
       tabs: { brief: 'Brief', natural: 'Hazards', security: 'Security', economy: 'Economy', cyber: 'Cyber', news: 'News', sources: 'Sources' },
       sev: ['Info', 'Advisory', 'Elevated', 'Severe', 'Critical'],
-      severeEvents: 'severe or critical events', newKev: 'newly exploited flaws (7 days)',
-      eurusd: 'EUR/USD', usRate: 'US policy rate', euRate: 'Euro area policy rate',
-      none: 'No data yet', noneMatch: 'No events match these filters',
-      layersAll: 'All', minsev: ['All', 'Elevated+', 'Severe+'],
-      legendShape: ['Solid: hazard', 'Ring: security'], legendSize: 'Larger dot means more severe',
+      severeEvents: 'severe or critical', newKev: 'newly exploited flaws (7 days)',
+      eurusd: 'EUR/USD', usRate: 'US rate', euRate: 'Euro area rate',
+      none: 'No data yet', noneWindow: 'No events in this time range',
+      minsev: ['All levels', 'Elevated+', 'Severe+'], windows: ['24h', '7d', '30d', 'All time'], windowLabel: 'Time range', sevLabel: 'Minimum level', layerLabel: 'Layers',
+      legendShape: ['Solid: hazard', 'Ring: security'], legendPulse: 'Ripple: past 6 hours', legendNight: 'Shaded: night right now',
+      newTag: 'New',
       briefTitle: 'What matters across sources', briefSub: 'Elevated and above, by severity; sources take turns within each level, up to 3 each.',
       showing: (a, b) => `Showing ${a} of ${b}`,
       natTitle: 'Hazard events', natUsWx: 'US weather alerts without coordinates', volcano: 'Volcano reports without coordinates',
@@ -343,7 +380,6 @@
         mndCross: (c) => `${c} crossed the median line or entered the ADIZ`,
       },
       n: (v) => (v == null ? 'n/a' : v),
-      ago: 'en',
     },
   };
   // 來源簡稱
@@ -357,12 +393,16 @@
     ioda_outages: ['IODA', 'IODA'], ripe_routing: ['RIPE NCC', 'RIPE NCC'], news_wires: ['通訊社', 'Wires'],
   };
   const ISO3TO2 = (() => { const s = 'AFGAFALBALDZADZASMASANDADAGOAOAIAAIATAAQATGAGARGARARMAMABWAWAUSAUAUTATAZEAZBHSBSBHRBHBGDBDBRBBBBLRBYBELBEBLZBZBENBJBMUBMBTNBTBOLBOBIHBABWABWBVTBVBRABRIOTIOBRNBNBGRBGBFABFBDIBIKHMKHCMRCMCANCACPVCVCYMKYCAFCFTCDTDCHLCLCHNCNCXRCXCCKCCCOLCOCOMKMCOGCGCODCDCOKCKCRICRCIVCIHRVHRCUBCUCYPCYCZECZDNKDKDJIDJDMADMDOMDOECUECEGYEGSLVSVGNQGQERIERESTEEETHETFLKFKFROFOFJIFJFINFIFRAFRGUFGFPYFPFATFTFGABGAGMBGMGEOGEDEUDEGHAGHGIBGIGRCGRGRLGLGRDGDGLPGPGUMGUGTMGTGINGNGNBGWGUYGYHTIHTHMDHMVATVAHNDHNHKGHKHUNHUISLISINDINIDNIDIRNIRIRQIQIRLIEISRILITAITJAMJMJPNJPJORJOKAZKZKENKEKIRKIPRKKPKORKRKWTKWKGZKGLAOLALVALVLBNLBLSOLSLBRLRLBYLYLIELILTULTLUXLUMACMOMDGMGMWIMWMYSMYMDVMVMLIMLMLTMTMHLMHMTQMQMRTMRMUSMUMYTYTMEXMXFSMFMMDAMDMCOMCMNGMNMSRMSMARMAMOZMZMMRMMNAMNANRUNRNPLNPNLDNLNCLNCNZLNZNICNINERNENGANGNIUNUNFKNFMNPMPMKDMKNORNOOMNOMPAKPKPLWPWPSEPSPANPAPNGPGPRYPYPERPEPHLPHPCNPNPOLPLPRTPTPRIPRQATQAREUREROURORUSRURWARWSHNSHKNAKNLCALCSPMPMVCTVCWSMWSSMRSMSTPSTSAUSASENSNSYCSCSLESLSGPSGSVKSKSVNSISLBSBSOMSOZAFZASGSGSESPESLKALKSDNSDSURSRSJMSJSWZSZSWESECHECHSYRSYTWNTWTJKTJTZATZTHATHTLSTLTGOTGTKLTKTONTOTTOTTTUNTNTURTRTKMTMTCATCTUVTVUGAUGUKRUAAREAEGBRGBUSAUSUMIUMURYUYUZBUZVUTVUVENVEVNMVNVGBVGVIRVIWLFWFESHEHYEMYEZMBZMZWEZWALAAXBESBQCUWCWGGYGGIMNIMJEYJEMNEMEBLMBLMAFMFSRBRSSXMSXSSDSSXKKXK'; const m = {}; for (let i = 0; i < s.length; i += 5) m[s.slice(i, i + 3)] = s.slice(i + 3, i + 5); return m; })();
+  const WINDOWS = [24, 168, 720, 0];      // 時間範圍（小時）；0 代表不限
+  const RECENT_MS = 6 * 3600e3;           // 多久以內算「剛發生」
+  const NEW_MS = 15 * 60e3;               // 開著頁面時新出現的項目，標示「新」多久
 
   // ================= 狀態 =================
   const root = document.documentElement;
   const state = {
-    lang: root.dataset.lang, theme: root.dataset.theme, tab: 'brief', domains: new Set(['natural', 'security']), minSev: 0,
-    health: null, events: [], items: [], indicators: [], econId: null, econQuery: '', loaded: false,
+    lang: root.dataset.lang, theme: root.dataset.theme, tab: 'brief', domains: new Set(['natural', 'security']), minSev: 0, hours: 0,
+    health: null, events: [], items: [], indicators: [], econId: null, econQuery: '', loaded: false, syncedAt: 0, failed: false,
+    firstSeen: new Map(), primed: false, selected: null,
   };
   const L10N = () => STR[state.lang];
   let n = (v) => L10N().n(v);
@@ -374,14 +414,15 @@
   const safeUrl = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null);
   const link = (text, url) => { const u = safeUrl(url); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text); };
   const locale = () => (state.lang === 'zh' ? 'zh-Hant-TW' : 'en');
-  let regionNames, currencyNames, rtf, nf0, nfCompact;
+  let regionNames, currencyNames, rtf, nf0, nfCompact, localClock;
   function makeFormatters() {
     const loc = locale();
     try { regionNames = new Intl.DisplayNames([loc], { type: 'region' }); } catch (e) { regionNames = null; }
     try { currencyNames = new Intl.DisplayNames([loc], { type: 'currency' }); } catch (e) { currencyNames = null; }
-    rtf = new Intl.RelativeTimeFormat(loc, { numeric: 'auto', style: 'short' });
+    rtf = new Intl.RelativeTimeFormat(loc, { numeric: 'always', style: 'narrow' });
     nf0 = new Intl.NumberFormat(loc, { maximumFractionDigits: 0 });
     nfCompact = new Intl.NumberFormat(loc, { notation: 'compact', maximumFractionDigits: 1 });
+    localClock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZoneName: 'short' });
   }
   const fmtInt = (v) => (v == null || !isFinite(v) ? '—' : nf0.format(v));
   function country(code, fallback) {
@@ -402,6 +443,8 @@
     if (a < 86400 * 60) return rtf.format(Math.round(s / 86400), 'day');
     return rtf.format(Math.round(s / (86400 * 30)), 'month');
   }
+  const utcStamp = (iso) => { const d = new Date(iso); return isFinite(d) ? d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : ''; };
+  const fmtCoord = (lat, lon) => `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'} ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}`;
   function fmtValue(v, unit) {
     if (v == null || !isFinite(v)) return '—';
     const loc = locale();
@@ -438,8 +481,11 @@
     else if (r.summary && r.source !== 'news_wires') parts.push(r.summary.length > 160 ? r.summary.slice(0, 159) + '…' : r.summary);
     return parts.filter(Boolean);
   }
-  const domainOf = (r) => r.domain;
   const isRing = (r) => r.domain === 'security';
+  const ageMs = (r) => (r.time ? Date.now() - new Date(r.time).getTime() : Infinity);
+  const inWindow = (r) => !state.hours || ageMs(r) <= state.hours * 3600e3;
+  const isNew = (r) => { const t = state.firstSeen.get(r.id); return t && Date.now() - t < NEW_MS; };
+  const evs = () => state.events.filter(inWindow);
 
   // ================= 共用元件 =================
   const sevBadge = (sev, ring) => `<span class="sev${ring ? ' ring' : ''}" style="--c:var(--s${Math.min(4, sev | 0)})">${esc(L10N().sev[Math.min(4, sev | 0)])}</span>`;
@@ -447,26 +493,25 @@
   const empty = (msg) => `<div class="empty">${esc(msg || L10N().none)}</div>`;
   const srcLine = (id) => { const s = sourceMeta(id); return s ? `${link(short(id), s.homepage)}<span>${esc(ago(s.fetched_at))}</span>` : esc(short(id)); };
   function row(r, opts = {}) {
-    const tags = (r.source === 'news_wires' ? [] : r.tags || []).filter((t) => !/^[A-Z]{2}$/.test(t)).map((t) => `<span class="tag">${esc(tagText(t))}</span>`).join('');
+    const tags = (isNew(r) ? `<span class="tag new">${esc(L10N().newTag)}</span>` : '')
+      + (r.source === 'news_wires' ? [] : r.tags || []).filter((t) => !/^[A-Z]{2}$/.test(t)).map((t) => `<span class="tag">${esc(tagText(t))}</span>`).join('');
     const meta = [
-      opts.showSource !== false ? `<span>${esc(r.source === 'news_wires' ? (r.tags || [])[0] || short(r.source) : short(r.source))}</span>` : '',
+      `<span>${esc(r.source === 'news_wires' ? (r.tags || [])[0] || short(r.source) : short(r.source))}</span>`,
       r.kind ? `<span>${esc(kindText(r.kind))}</span>` : '',
-      `<span>${esc(ago(r.time))}</span>`,
       ...metaOf(r).map((m) => `<span>${esc(m)}</span>`),
     ].join('');
     const lead = opts.noBadge ? '' : sevBadge(r.severity, r.kind ? isRing(r) : false);
     const ev = r.lat != null ? ` data-ev="${esc(r.id)}" tabindex="0"` : '';
     const title = r.lat != null || !safeUrl(r.url) ? esc(titleOf(r, opts)) : link(titleOf(r, opts), r.url);
-    return `<li${ev}>${lead}<div><p class="t">${title}</p><p class="m">${tags}${meta}</p></div></li>`;
+    return `<li${ev}>${lead}<div><p class="t">${title}</p><p class="m">${tags}${meta}</p></div><span class="when">${esc(ago(r.time))}</span></li>`;
   }
   const list = (rows, opts = {}) => (rows.length ? `<ul class="list${opts.noBadge ? ' plain' : ''}">${rows.map((r) => row(r, opts)).join('')}</ul>` : empty(opts.emptyMsg));
   const bySevTime = (a, b) => b.severity - a.severity || new Date(b.time || 0) - new Date(a.time || 0);
   const byTime = (a, b) => new Date(b.time || 0) - new Date(a.time || 0);
-  const ofSource = (id) => [...state.events, ...state.items].filter((r) => r.source === id);
   const itemsOf = (id) => state.items.filter((r) => r.source === id);
 
   // ================= 地圖 =================
-  let map = null, base = null, grid = null, dots = null; const markers = new Map();
+  let map = null, base = null, grid = null, night = null, dots = null, pulses = null, reticle = null; const markers = new Map();
   const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
   function decodeTopo(topo, name) {
     const t = topo.transform; const arcs = topo.arcs.map((arc) => {
@@ -480,59 +525,106 @@
       : g.type === 'MultiPolygon' ? { type: 'MultiPolygon', coordinates: g.arcs.map((p) => p.map(ring)) } : null;
     return topo.objects[name].geometries.map((g) => ({ type: 'Feature', properties: g.properties || {}, geometry: geom(g) })).filter((f) => f.geometry);
   }
+  // 太陽直射點（度）。低精度公式，誤差遠小於地圖上看得出來的程度。
+  function subsolar(date) {
+    const rad = Math.PI / 180, d = (date - Date.UTC(2000, 0, 1, 12)) / 864e5;
+    const g = (357.529 + 0.98560028 * d) * rad, q = 280.459 + 0.98564736 * d;
+    const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * rad, e = (23.439 - 0.00000036 * d) * rad;
+    const dec = Math.asin(Math.sin(e) * Math.sin(L)), ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+    const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+    const lon = (((ra / rad - gmst * 15) + 540) % 360 + 360) % 360 - 180;
+    return { lat: dec / rad, lon };
+  }
+  // 夜間半球的多邊形：沿晨昏線走一圈，再從處於永夜的那一極收合
+  function nightRing(date) {
+    const rad = Math.PI / 180, sun = subsolar(date);
+    const dec = (Math.abs(sun.lat) < 0.05 ? 0.05 * (sun.lat < 0 ? -1 : 1) : sun.lat) * rad;
+    const pts = [];
+    for (let lon = -220; lon <= 220; lon += 2) pts.push([Math.atan(-Math.cos((lon - sun.lon) * rad) / Math.tan(dec)) / rad, lon]);
+    const pole = dec > 0 ? -90 : 90;
+    return [...pts, [pole, 220], [pole, -220]];
+  }
   function initMap() {
     if (!window.L) { $('map').style.display = 'none'; $('mapnote').style.display = 'grid'; return; }
-    map = L.map('map', { zoomControl: false, minZoom: 1, maxZoom: 8, worldCopyJump: false, maxBounds: [[-80, -220], [86, 220]], maxBoundsViscosity: .8, preferCanvas: true, attributionControl: true })
+    map = L.map('map', { zoomControl: false, minZoom: 1, maxZoom: 8, worldCopyJump: false, maxBounds: [[-80, -220], [86, 220]], maxBoundsViscosity: .8, attributionControl: true })
       .setView([22, 30], 2);
     // 窄螢幕上先看到整個世界
     if (map.getSize().x < 700) map.fitBounds([[-45, -170], [70, 190]]);
     L.control.zoom({ position: 'topright' }).addTo(map);
     map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
     map.attributionControl.addAttribution('<a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>');
+    // 由下而上：國界與經緯網 → 夜間陰影 → 事件標記 → 擴散圈與選取框
+    map.createPane('base').style.zIndex = 200; map.createPane('night').style.zIndex = 250;
+    const top = map.createPane('pulse'); top.style.zIndex = 450; top.style.pointerEvents = 'none';
+    const baseR = L.canvas({ pane: 'base', padding: .5 }), nightR = L.canvas({ pane: 'night', padding: .5 });
     const lines = [];
     for (let lon = -180; lon <= 180; lon += 30) lines.push([[-80, lon], [85, lon]]);
-    for (let lat = -60; lat <= 60; lat += 30) lines.push([[lat, -200], [lat, 200]]);
-    grid = L.polyline(lines, { interactive: false, weight: 1, color: css('--grid'), opacity: 1 }).addTo(map);
-    dots = L.layerGroup().addTo(map);
+    for (let lat = -60; lat <= 60; lat += 30) lines.push([[lat, -220], [lat, 220]]);
+    grid = L.polyline(lines, { renderer: baseR, interactive: false, weight: 1, color: css('--grid'), opacity: 1 }).addTo(map);
+    night = L.polygon(nightRing(new Date()), { renderer: nightR, interactive: false, ...nightStyle() }).addTo(map);
+    dots = L.layerGroup().addTo(map); pulses = L.layerGroup().addTo(map);
     fetch('/assets/countries-50m.json').then((r) => r.json()).then((topo) => {
-      base = L.geoJSON(decodeTopo(topo, 'countries'), { interactive: false, style: landStyle }).addTo(map);
-      base.bringToBack(); grid.bringToBack();
+      base = L.geoJSON(decodeTopo(topo, 'countries'), { renderer: baseR, interactive: false, style: landStyle }).addTo(map);
+      grid.bringToFront();
     }).catch(() => { /* 沒有國界時地圖仍可用 */ });
+    map.on('mousemove', (ev) => { const c = $('coords'); c.style.display = 'block'; c.textContent = fmtCoord(ev.latlng.lat, ((ev.latlng.lng + 540) % 360 + 360) % 360 - 180); });
+    map.on('mouseout', () => { $('coords').style.display = 'none'; });
+    map.on('popupopen', (ev) => select(ev.popup._source));
+    map.on('popupclose', () => select(null));
   }
-  const landStyle = () => ({ fillColor: css('--land'), fillOpacity: 1, color: css('--coast'), weight: .7 });
+  const landStyle = () => ({ fillColor: css('--land'), fillOpacity: 1, color: css('--coast'), weight: .8 });
+  const nightStyle = () => ({ fillColor: '#000', fillOpacity: 1, color: css('--term'), weight: 1, fill: true, fillRule: 'nonzero', ...(() => { const m = css('--night').match(/rgba?\(([^)]+)\)/); if (!m) return {}; const p = m[1].split(',').map((x) => x.trim()); return { fillColor: `rgb(${p[0]},${p[1]},${p[2]})`, fillOpacity: Number(p[3] ?? 1) }; })() });
   function restyleMap() {
     if (!map) return;
     if (base) base.setStyle(landStyle());
-    grid.setStyle({ color: css('--grid') });
+    grid.setStyle({ color: css('--grid') }); night.setStyle(nightStyle());
     drawMarkers();
   }
-  const visibleEvents = () => state.events.filter((e) => state.domains.has(e.domain) && e.severity >= state.minSev);
+  // 選取框：標出目前開啟的是地圖上哪一個點
+  function select(marker) {
+    if (reticle) { reticle.remove(); reticle = null; }
+    state.selected = marker || null;
+    if (!marker) return;
+    reticle = L.marker(marker.getLatLng(), { pane: 'pulse', interactive: false, keyboard: false, icon: L.divIcon({ className: 'reticle', iconSize: [40, 40], iconAnchor: [20, 20],
+      html: '<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M2 12V2h10M28 2h10v10M38 28v10H28M12 38H2V28" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' }) }).addTo(map);
+  }
+  const visibleEvents = () => evs().filter((e) => state.domains.has(e.domain) && e.severity >= state.minSev);
   function popupHtml(e) {
-    const meta = [kindText(e.kind), ago(e.time), short(e.source), ...metaOf(e)].filter(Boolean).map((m) => `<span>${esc(m)}</span>`).join('');
+    const meta = [kindText(e.kind), short(e.source), ...metaOf(e)].filter(Boolean).map((m) => `<span>${esc(m)}</span>`).join('');
     const own = ['taiwan_mnd', 'usni_fleet', 'ucdp_events'].includes(e.source);
     const desc = !own && e.description ? `<p class="m" style="display:block">${esc(e.description)}</p>` : '';
     return `${sevBadge(e.severity, isRing(e))}<p class="t" style="margin-top:6px">${esc(titleOf(e))}</p><p class="m">${meta}</p>${desc}`
-      + (safeUrl(e.url) ? `<p class="m" style="margin-top:8px">${link(L10N().source, e.url)}</p>` : '');
+      + `<p class="fix"><span>${esc(fmtCoord(e.lat, e.lon))}</span>${e.time ? `<span>${esc(utcStamp(e.time))}</span><span>${esc(ago(e.time))}</span>` : ''}</p>`
+      + (safeUrl(e.url) ? `<p class="m" style="margin-top:6px">${link(L10N().source, e.url)}</p>` : '');
   }
+  const RADIUS = [3.5, 4.5, 6, 7.5, 9.5];
   function drawMarkers() {
     if (!map) return;
-    dots.clearLayers(); markers.clear();
+    const openId = state.selected && [...markers].find(([, m]) => m === state.selected)?.[0];
+    dots.clearLayers(); pulses.clearLayers(); markers.clear();
     const ring = css('--marker-ring'); const col = [0, 1, 2, 3, 4].map((i) => css('--s' + i));
     for (const e of [...visibleEvents()].sort((a, b) => a.severity - b.severity)) {
-      const s = Math.min(4, e.severity | 0); const r = [3.5, 4.5, 6, 7.5, 9.5][s];
+      const s = Math.min(4, e.severity | 0); const r = RADIUS[s];
       const opt = isRing(e)
-        ? { radius: r, color: col[s], weight: 3, fill: true, fillColor: col[s], fillOpacity: .08, opacity: s < 2 ? .75 : 1 }
-        : { radius: r, color: ring, weight: 1, fillColor: col[s], fillOpacity: s < 2 ? .6 : .92 };
-      const m = L.circleMarker([e.lat, e.lon], opt).bindPopup(popupHtml(e), { maxWidth: 320 }).bindTooltip(esc(titleOf(e)), { direction: 'top', offset: [0, -6] });
+        ? { radius: r, color: col[s], weight: 2.5, fill: true, fillColor: col[s], fillOpacity: .1, opacity: s < 2 ? .8 : 1, className: 'mk' + s }
+        : { radius: r, color: ring, weight: 1, fillColor: col[s], fillOpacity: s < 2 ? .7 : .95, className: 'mk' + s };
+      const m = L.circleMarker([e.lat, e.lon], opt).bindPopup(() => popupHtml(e), { maxWidth: 320 }).bindTooltip(() => esc(titleOf(e)), { direction: 'top', offset: [0, -6] });
       m.addTo(dots); markers.set(e.id, m);
+      if (ageMs(e) <= RECENT_MS) {
+        L.marker([e.lat, e.lon], { pane: 'pulse', interactive: false, keyboard: false, icon: L.divIcon({ className: 'pulse', iconSize: [0, 0], html: `<i style="--c:${col[s]};--d:${r * 2 + 2}px"></i>` }) }).addTo(pulses);
+      }
     }
+    // 重畫後保留原本開著的彈出視窗
+    if (openId && markers.has(openId)) markers.get(openId).openPopup(); else select(null);
   }
   function focusEvent(id) {
     if (!map) return;
     const m = markers.get(id);
-    if (!m) { // 被篩選掉的事件：先把它的領域與嚴重度打開
+    if (!m) { // 被篩選掉的事件：先把它的圖層、等級與時間範圍打開
       const e = state.events.find((x) => x.id === id); if (!e) return;
-      state.domains.add(e.domain); state.minSev = 0; drawControls(); drawMarkers();
+      state.domains.add(e.domain); state.minSev = 0; if (!inWindow(e)) state.hours = 0;
+      drawControls(); drawMarkers();
+      if (!markers.has(id)) return;
       return focusEvent(id);
     }
     map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 5), { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : .6 });
@@ -542,33 +634,37 @@
   // ================= 地圖控制與圖例 =================
   function drawControls() {
     const t = L10N();
+    $('layers').setAttribute('aria-label', t.layerLabel); $('minsev').setAttribute('aria-label', t.sevLabel); $('window').setAttribute('aria-label', t.windowLabel);
     $('layers').innerHTML = ['natural', 'security'].map((d) => `<button type="button" data-layer="${d}" aria-pressed="${state.domains.has(d)}">${esc(t.dom[d])}</button>`).join('');
     $('minsev').innerHTML = [0, 2, 3].map((v, i) => `<button type="button" data-min="${v}" aria-pressed="${state.minSev === v}">${esc(t.minsev[i])}</button>`).join('');
-    $('legend').innerHTML = `<div class="row">${[4, 3, 2, 1, 0].map((s) => `<span><i class="sw" style="width:${[7, 9, 12, 15, 19][s]}px;height:${[7, 9, 12, 15, 19][s]}px;background:var(--s${s})"></i>${esc(t.sev[s])}</span>`).join('')}</div>`
-      + `<div class="row"><span><i class="sw" style="width:12px;height:12px;background:var(--s2)"></i>${esc(t.legendShape[0])}</span><span><i class="sw ring" style="width:12px;height:12px;border-color:var(--s2)"></i>${esc(t.legendShape[1])}</span><span>${esc(t.legendSize)}</span></div>`;
+    $('window').innerHTML = WINDOWS.map((h, i) => `<button type="button" data-hours="${h}" aria-pressed="${state.hours === h}">${esc(t.windows[i])}</button>`).join('');
+    const sz = [7, 9, 12, 15, 19];
+    $('legend').innerHTML = `<div class="row">${[4, 3, 2, 1, 0].map((s) => `<span><i class="sw" style="width:${sz[s]}px;height:${sz[s]}px;background:var(--s${s})"></i>${esc(t.sev[s])}</span>`).join('')}</div>`
+      + `<div class="row"><span><i class="sw" style="width:11px;height:11px;background:var(--s2)"></i>${esc(t.legendShape[0])}</span><span><i class="sw ring" style="width:11px;height:11px;border-color:var(--s2)"></i>${esc(t.legendShape[1])}</span>`
+      + `<span><i class="sw ping" style="width:7px;height:7px"></i>${esc(t.legendPulse)}</span><span><i class="sw night" style="width:14px;height:10px"></i>${esc(t.legendNight)}</span></div>`;
   }
 
-  // ================= 總覽列 =================
+  // ================= 總覽 =================
   function segBar(rows) {
     const counts = [0, 0, 0, 0, 0]; rows.forEach((r) => counts[Math.min(4, r.severity | 0)]++);
     const total = counts.reduce((a, b) => a + b, 0);
     if (!total) return '<i class="empty"></i>';
     const label = counts.map((c, i) => `${L10N().sev[i]} ${c}`).reverse().join(', ');
-    return counts.map((c, i) => [c, i]).reverse().filter(([c]) => c).map(([c, i]) => `<i style="flex:${c};background:var(--s${i})"></i>`).join('') + `<span class="sr">${esc(label)}</span>`;
+    return counts.map((c, i) => [c, i]).reverse().filter(([c]) => c).map(([c, i]) => `<i style="flex:${c};background:var(--s${i})" title="${esc(L10N().sev[i])} ${c}"></i>`).join('') + `<span class="sr">${esc(label)}</span>`;
   }
   function gauge(domain, figure, figLabel, rows, top) {
     const t = L10N();
     return `<button class="gauge" type="button" data-domain="${domain}" aria-pressed="${state.tab === domain}">
-      <span class="g-name">${esc(t.dom[domain])}</span>
-      <span class="g-fig"><b>${esc(figure)}</b><span>${esc(figLabel)}</span></span>
-      <span class="g-bar" title="${esc(t.sev.join(' / '))}">${segBar(rows)}</span>
-      <span class="g-top">${top ? `${sevBadge(top.severity, isRing(top))} <em>${esc(titleOf(top, { brief: true }))}</em>` : esc(t.none)}</span>
+      <b class="g-num">${esc(figure)}</b>
+      <span class="g-head"><strong>${esc(t.dom[domain])}</strong><span>${esc(figLabel)}</span></span>
+      <span class="g-top">${top ? `${sevBadge(top.severity, isRing(top))} <em>${esc(titleOf(top, { brief: true }))}</em>` : esc(state.hours ? t.noneWindow : t.none)}</span>
+      <span class="g-bar">${segBar(rows)}</span>
     </button>`;
   }
   function drawOverview() {
     const t = L10N();
-    if (!state.loaded) { $('overview').innerHTML = ''; return; }
-    const evOf = (d) => state.events.filter((e) => e.domain === d);
+    if (!state.loaded) { $('overview').innerHTML = `<div class="empty" style="padding:30px 16px">${esc(t.loading)}</div>`; return; }
+    const evOf = (d) => evs().filter((e) => e.domain === d);
     const nat = evOf('natural'), sec = evOf('security');
     const severe = (rows) => rows.filter((r) => r.severity >= 3).length;
     const topOf = (rows) => [...rows].sort(bySevTime)[0];
@@ -580,9 +676,9 @@
     $('overview').innerHTML = gauge('natural', fmtInt(severe(nat)), t.severeEvents, nat, topOf(nat))
       + gauge('security', fmtInt(severe(sec)), t.severeEvents, sec, topOf(sec))
       + gauge('cyber', fmtInt(kevNew), t.newKev, cyber, topOf(cyber))
-      + `<button class="gauge" type="button" data-domain="economy" aria-pressed="${state.tab === 'economy'}">
-          <span class="g-name">${esc(t.dom.economy)}</span>
-          <span class="g-figs">${figs.map(([label, i, unit]) => `<div><span>${esc(label)}${i ? ` <small>${esc(i.period)}</small>` : ''}</span><b>${i ? esc(unit === 'per EUR' ? fmtValue(i.value, unit) : fmtValue(i.value, '%')) : '—'}</b></div>`).join('')}</span>
+      + `<button class="gauge econ" type="button" data-domain="economy" aria-pressed="${state.tab === 'economy'}">
+          <span class="g-head"><strong>${esc(t.dom.economy)}</strong></span>
+          <span class="g-figs">${figs.map(([label, i, unit]) => `<div title="${i ? esc(i.period) : ''}"><span>${esc(label)}</span><b>${i ? esc(fmtValue(i.value, unit)) : '—'}</b></div>`).join('')}</span>
         </button>`;
   }
 
@@ -597,7 +693,7 @@
       const t = L10N();
       // 同一筆資料可能同時是地圖事件與清單項目（國防部、USNI），只留一次
       const seen = new Set();
-      const pool = [...state.events, ...state.items]
+      const pool = [...evs(), ...state.items.filter(inWindow)]
         .filter((r) => r.severity >= 2 && r.domain !== 'news' && !r.source.startsWith('advisories_') && !(r.source === 'usni_fleet' && r.lat == null))
         .filter((r) => !seen.has(r.id) && seen.add(r.id))
         .sort(bySevTime);
@@ -612,13 +708,13 @@
         while (queues.some((q) => q.length)) queues.forEach((q) => { if (q.length) picked.push(q.shift()); });
       }
       const shown = picked.slice(0, 40);
-      return h2(t.briefTitle, esc(t.briefSub)) + list(shown, { brief: true })
+      return h2(t.briefTitle, esc(t.briefSub)) + list(shown, { brief: true, emptyMsg: state.hours ? t.noneWindow : t.none })
         + (picked.length > shown.length ? `<p class="more">${esc(t.showing(shown.length, picked.length))}</p>` : '');
     },
     natural() {
       const t = L10N();
-      const ev = state.events.filter((e) => e.domain === 'natural').sort(bySevTime);
-      return h2(t.natTitle, esc(t.showing(Math.min(150, ev.length), ev.length))) + list(ev.slice(0, 150))
+      const ev = evs().filter((e) => e.domain === 'natural').sort(bySevTime);
+      return h2(t.natTitle, esc(t.showing(Math.min(150, ev.length), ev.length))) + list(ev.slice(0, 150), { emptyMsg: state.hours ? t.noneWindow : t.none })
         + h2(t.natUsWx, srcLine('noaa_nws_alerts')) + list(itemsOf('noaa_nws_alerts').sort(bySevTime).slice(0, 30))
         + (itemsOf('smithsonian_gvp').length ? h2(t.volcano, srcLine('smithsonian_gvp')) + list(itemsOf('smithsonian_gvp')) : '');
     },
@@ -635,12 +731,12 @@
         return `<tr><td>${link(`${x.name || ''} (${x.hull || ''})`, i.url)}<p class="m">${esc(tagText('kind:' + (x.kind || '')))}${x.group ? `<span>${esc(x.group)}</span>` : ''}</p></td><td>${esc(x.region || '')}</td><td class="nowrap">${esc(tagText('status:' + (x.status || 'unknown')))}</td></tr>`;
       }).join('')}</table>` : empty();
       const ucdpMeta = sourceMeta('ucdp_events');
-      const ucdp = state.events.filter((e) => e.source === 'ucdp_events').sort((a, b) => (b.magnitude || 0) - (a.magnitude || 0)).slice(0, 12);
+      const ucdp = evs().filter((e) => e.source === 'ucdp_events').sort((a, b) => (b.magnitude || 0) - (a.magnitude || 0)).slice(0, 12);
       const adv = [...itemsOf('advisories_us'), ...itemsOf('advisories_au')].filter((i) => i.severity >= 3).sort(bySevTime);
       const displaced = state.indicators.filter((i) => i.id === 'unhcr.displaced_from').sort((a, b) => b.value - a.value).slice(0, 12);
       return h2(t.mnd, srcLine('taiwan_mnd')) + mndTable
         + h2(t.fleet, srcLine('usni_fleet') + `<span>${esc(t.fleetNote)}</span>`) + fleetTable
-        + h2(t.ucdp, srcLine('ucdp_events')) + (ucdpMeta?.status === 'disabled' ? empty(t.ucdpOff) : list(ucdp))
+        + h2(t.ucdp, srcLine('ucdp_events')) + (ucdpMeta?.status === 'disabled' ? empty(t.ucdpOff) : list(ucdp, { emptyMsg: state.hours ? t.noneWindow : t.none }))
         + h2(t.advTitle, esc(t.advSub)) + list(adv.slice(0, 60))
         + h2(t.ukTitle, srcLine('advisories_uk')) + list(itemsOf('advisories_uk').sort(byTime).slice(0, 12), { noBadge: true })
         + h2(t.displaced, srcLine('unhcr_displacement')) + (displaced.length ? `<table><tr><th>${esc(t.displacedCols[0])}</th><th class="num">${esc(t.displacedCols[1])}</th><th class="num">${esc(t.displacedCols[2])}</th></tr>${displaced.map((i) =>
@@ -691,7 +787,7 @@
     },
     sources() {
       const t = L10N(); const h = state.health;
-      if (!h) return empty();
+      if (!h) return empty(state.failed ? t.healthDown : t.loading);
       const order = ['natural', 'security', 'economy', 'cyber', 'news'];
       return h2(t.srcTitle, esc(t.health(h.ok_sources, h.total_sources))) + order.map((d) => {
         const rows = h.sources.filter((s) => s.domain === d);
@@ -699,7 +795,7 @@
         return `<h2>${esc(t.dom[d])}</h2><table><tr>${t.srcCols.map((c, i) => `<th${i === 2 ? ' class="num"' : ''}>${esc(c)}</th>`).join('')}</tr>${rows.map((s) =>
           `<tr><td>${link(sourceName(s), s.homepage)}<p class="m"><span>${esc(s.provider)}</span><span>${esc(t.cls[s.class] || s.class)}</span></p>`
           + (s.status === 'disabled' && s.requires_env ? `<p class="m">${esc(t.keyMissing(s.requires_env))}</p>` : s.error ? `<p class="err">${esc(s.error)}</p>` : '')
-          + `</td><td><span class="st st-${esc(s.status)}">${esc(t.status[s.status] || s.status)}</span></td><td class="num">${fmtInt(s.records)}</td><td class="nowrap muted">${esc(ago(s.fetched_at))}</td></tr>`).join('')}</table>`;
+          + `</td><td><span class="st st-${esc(s.status)}">${esc(t.status[s.status] || s.status)}</span></td><td class="num figure">${fmtInt(s.records)}</td><td class="nowrap muted">${esc(ago(s.fetched_at))}</td></tr>`).join('')}</table>`;
       }).join('') + `<p class="colophon">${t.colophon}</p>`;
     },
   };
@@ -713,11 +809,19 @@
     $('lang').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang)));
     $('theme').setAttribute('aria-label', t.theme); $('theme').title = t.theme;
     $('mapnote').textContent = t.mapFail;
-    const h = state.health; const dot = $('health').querySelector('i'); const label = $('health').querySelector('span');
+    const h = state.health; const dot = $('health').querySelector('i'); const label = $('health').querySelector('.label');
     if (h) {
       dot.style.background = h.status === 'ok' ? 'var(--ok)' : h.status === 'down' ? 'var(--bad)' : 'var(--warn)';
       label.textContent = t.health(h.ok_sources, h.total_sources);
-    } else if (state.loaded) { dot.style.background = 'var(--bad)'; label.textContent = t.healthDown; }
+    } else { dot.style.background = state.failed ? 'var(--bad)' : 'var(--faint)'; label.textContent = state.failed ? t.healthDown : t.loading; }
+    tick();
+  }
+  // 每秒更新：UTC 時鐘、本地時間、距離上次同步多久
+  function tick() {
+    const now = new Date();
+    $('utc').textContent = now.toISOString().slice(11, 19);
+    $('local').textContent = `${L10N().local} ${localClock.format(now)}`;
+    $('health').querySelector('.sync').textContent = state.syncedAt && !state.failed ? L10N().synced(Math.max(0, Math.round((now - state.syncedAt) / 1000))) : '';
   }
   function drawPanel() {
     const panel = $('panel'); const keep = document.activeElement?.id === 'econq';
@@ -750,6 +854,10 @@
     drawControls(); drawMarkers();
   });
   $('minsev').addEventListener('click', (ev) => { const b = ev.target.closest('[data-min]'); if (!b) return; state.minSev = Number(b.dataset.min); drawControls(); drawMarkers(); });
+  $('window').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-hours]'); if (!b) return;
+    state.hours = Number(b.dataset.hours); drawControls(); drawOverview(); drawMarkers(); drawPanel();
+  });
   $('panel').addEventListener('click', (ev) => { if (ev.target.closest('a')) return; const li = ev.target.closest('li[data-ev]'); if (li) focusEvent(li.dataset.ev); });
   $('panel').addEventListener('keydown', (ev) => { if (ev.key !== 'Enter') return; const li = ev.target.closest('li[data-ev]'); if (li) focusEvent(li.dataset.ev); });
   $('panel').addEventListener('change', (ev) => { if (ev.target.id === 'econsel') { state.econId = ev.target.value; drawPanel(); } });
@@ -761,7 +869,7 @@
     drawAll();
   });
   $('theme').addEventListener('click', () => {
-    state.theme = state.theme === 'dark' ? 'light' : 'dark'; root.dataset.theme = state.theme; save('theme', state.theme);
+    state.theme = state.theme === 'light' ? 'dark' : 'light'; root.dataset.theme = state.theme; save('theme2', state.theme);
     restyleMap();
   });
 
@@ -771,15 +879,21 @@
     try {
       const [h, ev, it, ind] = await Promise.all([getJson('/api/health'), getJson('/api/events?limit=5000'), getJson('/api/items?limit=5000'), getJson('/api/indicators')]);
       state.health = h; state.events = ev.events; state.items = it.items; state.indicators = ind.indicators;
+      state.syncedAt = Date.now(); state.failed = false;
+      // 第一次載入的資料都當作已知；之後才出現的標示為「新」
+      const now = Date.now();
+      for (const r of [...state.events, ...state.items]) if (!state.firstSeen.has(r.id)) state.firstSeen.set(r.id, state.primed ? now : 0);
+      state.primed = true;
     } catch (e) {
-      state.health = null;
+      state.failed = true; state.health = null;
     }
     state.loaded = true;
+    if (night) night.setLatLngs(nightRing(new Date()));
     // 使用者正在輸入時不重畫右側面板，避免打斷
     const typing = document.activeElement?.id === 'econq';
     makeFormatters(); drawChrome(); drawOverview(); drawMarkers(); if (!typing) drawPanel();
   }
-  makeFormatters(); initMap(); drawAll(); refresh(); setInterval(refresh, 60000);
+  makeFormatters(); initMap(); drawAll(); refresh(); setInterval(refresh, 60000); setInterval(tick, 1000);
 })();
 </script>
 </body>

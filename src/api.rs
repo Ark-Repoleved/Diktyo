@@ -43,10 +43,9 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
     ("leaflet.js", "text/javascript; charset=utf-8", include_bytes!("../web/vendor/leaflet.js")),
     ("leaflet.css", "text/css; charset=utf-8", include_bytes!("../web/vendor/leaflet.css")),
     ("countries-50m.json", "application/json", include_bytes!("../web/vendor/countries-50m.json")),
-    ("sofia-sans-400.woff2", "font/woff2", include_bytes!("../web/vendor/fonts/sofia-sans-latin-400-normal.woff2")),
-    ("sofia-sans-600.woff2", "font/woff2", include_bytes!("../web/vendor/fonts/sofia-sans-latin-600-normal.woff2")),
-    ("sofia-sans-xc-600.woff2", "font/woff2", include_bytes!("../web/vendor/fonts/sofia-sans-extra-condensed-latin-600-normal.woff2")),
-    ("sofia-sans-xc-greek-700.woff2", "font/woff2", include_bytes!("../web/vendor/fonts/sofia-sans-extra-condensed-greek-700-normal.woff2")),
+    ("sofia-400.woff2", "font/woff2", include_bytes!("../web/vendor/fonts/sofia-sans-latin-400-normal.woff2")),
+    ("sofia-700.woff2", "font/woff2", include_bytes!("../web/vendor/fonts/sofia-sans-latin-700-normal.woff2")),
+    ("sofia-xc-700.woff2", "font/woff2", include_bytes!("../web/vendor/fonts/sofia-sans-extra-condensed-latin-700-normal.woff2")),
 ];
 
 async fn asset(Path(name): Path<String>) -> Response {
