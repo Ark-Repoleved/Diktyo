@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-名稱取自希臘文 ΔΙΚΤΥΟΝ ΟΥΡΑΝΟΥ（天空之網）的縮寫 ΔΙΚΤΥΟ（網）。
+名稱取自希臘文 ΔΙΚΤΥΟΝ ΟΥΡΑΝΟΥ（天網）的縮寫 ΔΙΚΤΥΟ（網）。
 
 以官方與大型穩定來源為主的情勢儀表板，基於 [World Monitor](https://github.com/koala73/worldmonitor) 以 Rust 精簡重寫。
 **這是非官方專案，與 World Monitor 及其作者沒有隸屬關係**；「World Monitor」名稱屬原作者，本專案只用於說明出處。
