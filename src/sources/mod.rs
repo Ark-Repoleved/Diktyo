@@ -68,7 +68,6 @@ pub fn registry() -> Vec<Arc<dyn Source>> {
         // 衝突、人道與安全
         Arc::new(advisories::UsState),
         Arc::new(advisories::UkFcdo),
-        Arc::new(advisories::AuSmartraveller),
         Arc::new(mnd::TaiwanMnd),
         Arc::new(unhcr::Unhcr),
         Arc::new(usni::UsniFleet),

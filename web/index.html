@@ -110,12 +110,21 @@
   .map-note { position: absolute; inset: 0; display: none; place-items: center; color: var(--muted); padding: 24px; text-align: center; }
   .layer-ctl { position: absolute; z-index: 500; top: 10px; left: 10px; right: 56px; display: flex; gap: 6px; flex-wrap: wrap; }
   .legend { position: absolute; z-index: 500; left: 10px; bottom: 10px; background: var(--panel); border: 1px solid var(--rule-strong); border-radius: 6px; padding: 7px 10px; font-size: 12px; color: var(--muted); display: grid; gap: 5px; max-width: calc(100% - 20px); }
+  .legend.collapsed { padding: 0; }
+  .legend.collapsed .lg-body { display: none; }
+  .lg-toggle { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); }
+  .legend:not(.collapsed) .lg-toggle { margin-bottom: 1px; }
+  .legend.collapsed .lg-toggle { padding: 6px 10px; }
+  .lg-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
+  .lg-toggle svg { transition: transform .15s; }
+  .legend.collapsed .lg-toggle svg { transform: rotate(180deg); }
+  .lg-body { display: grid; gap: 5px; }
   .legend .row { display: flex; column-gap: 12px; row-gap: 3px; flex-wrap: wrap; align-items: center; }
   .legend .row span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .sw { display: inline-block; border-radius: 50%; border: 1px solid var(--marker-ring); flex: none; }
   .sw.ring { background: none !important; border-width: 2.5px; }
   .sw.ping { background: none !important; border: 1.5px solid var(--muted); box-shadow: 0 0 0 3px var(--panel), 0 0 0 4px var(--faint); margin: 0 4px; }
-  .sw.night { border-radius: 2px; background: var(--night) !important; border: 1px solid var(--term); }
+  .sw.night { border-radius: 2px; background: var(--night) !important; border: 0; border-top: 1px solid var(--term); }
   .coords { position: absolute; z-index: 500; right: 8px; bottom: 26px; font: 12px/1 var(--mono); color: var(--muted); background: var(--panel); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 5px 7px; display: none; pointer-events: none; }
 
   aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
@@ -285,7 +294,7 @@
       eurusd: 'EUR/USD', usRate: '美國利率', euRate: '歐元區利率',
       none: '目前沒有資料', noneWindow: '這個時間範圍內沒有事件',
       minsev: ['全部等級', '警戒以上', '嚴重以上'], windows: ['24 小時', '7 天', '30 天', '全部時間'], windowLabel: '時間範圍', sevLabel: '最低等級', layerLabel: '圖層',
-      legendShape: ['實心：天災', '空心：安全'], legendPulse: '擴散圈：6 小時內', legendNight: '陰影：此刻為夜間',
+      legendShape: ['實心：天災', '空心：安全'], legendPulse: '擴散圈：6 小時內', legendNight: '陰影：此刻為夜間', legend: '圖例', legendShow: '展開圖例', legendHide: '收合圖例',
       newTag: '新',
       briefTitle: '各來源的重大項目', briefSub: '警戒以上，依嚴重度排序；同一等級內輪流列出各來源，每個來源最多 3 則。',
       showing: (a, b) => `顯示 ${a} 則，共 ${b} 則`,
@@ -293,7 +302,7 @@
       mnd: '臺海周邊共軍動態', mndCols: ['日期', '共機架次', '越中線或進入空識區', '共艦', '公務船'],
       fleet: '美國海軍主力艦', fleetCols: ['艦艇', '海域', '狀態'], fleetNote: '民間來源，每週更新；位置只到海域，不是即時座標。',
       ucdp: '武裝衝突：死亡人數最多的事件', ucdpOff: '尚未設定 UCDP_ACCESS_TOKEN，這個來源停用中。設定後重新啟動即可。',
-      advTitle: '旅遊警示：請勿前往與重新考慮', advSub: '美國國務院與澳洲外交貿易部目前列為第 3、4 級的國家。',
+      advTitle: '旅遊警示：請勿前往與重新考慮', advSub: '美國國務院目前列為第 3、4 級的國家。',
       ukTitle: '英國旅遊建議：最近更新', displaced: '流離失所人數最多的來源國', displacedCols: ['來源國', '人數', '年度'],
       econPick: '指標', econFilter: '篩選國家或代碼', econCols: ['經濟體', '數值', '期間'], econCount: (n) => `${n} 個經濟體`,
       kev: '已知遭利用漏洞：最近新增', nvd: '重大漏洞（近 7 日）', ioda: '各國網路中斷（近 24 小時）',
@@ -338,7 +347,7 @@
       eurusd: 'EUR/USD', usRate: 'US rate', euRate: 'Euro area rate',
       none: 'No data yet', noneWindow: 'No events in this time range',
       minsev: ['All levels', 'Elevated+', 'Severe+'], windows: ['24h', '7d', '30d', 'All time'], windowLabel: 'Time range', sevLabel: 'Minimum level', layerLabel: 'Layers',
-      legendShape: ['Solid: hazard', 'Ring: security'], legendPulse: 'Ripple: past 6 hours', legendNight: 'Shaded: night right now',
+      legendShape: ['Solid: hazard', 'Ring: security'], legendPulse: 'Ripple: past 6 hours', legendNight: 'Shaded: night right now', legend: 'Legend', legendShow: 'Show legend', legendHide: 'Hide legend',
       newTag: 'New',
       briefTitle: 'What matters across sources', briefSub: 'Elevated and above, by severity; sources take turns within each level, up to 3 each.',
       showing: (a, b) => `Showing ${a} of ${b}`,
@@ -346,7 +355,7 @@
       mnd: 'PLA activity around Taiwan', mndCols: ['Date', 'Aircraft', 'Crossed median line or ADIZ', 'PLAN ships', 'Official ships'],
       fleet: 'US Navy capital ships', fleetCols: ['Ship', 'Waters', 'Status'], fleetNote: 'Independent source, updated weekly; positions are sea areas, not live coordinates.',
       ucdp: 'Armed conflict: deadliest events', ucdpOff: 'UCDP_ACCESS_TOKEN is not set, so this source is off. Set it and restart.',
-      advTitle: 'Travel advisories: do not travel and reconsider', advSub: 'Countries at level 3 or 4 from the US State Department and Australia’s Smartraveller.',
+      advTitle: 'Travel advisories: do not travel and reconsider', advSub: 'Countries at level 3 or 4 from the US State Department.',
       ukTitle: 'UK travel advice: recent updates', displaced: 'Largest displaced populations by origin', displacedCols: ['Origin', 'People', 'Year'],
       econPick: 'Indicator', econFilter: 'Filter by country or code', econCols: ['Economy', 'Value', 'Period'], econCount: (n) => `${n} economies`,
       kev: 'Known exploited vulnerabilities: latest', nvd: 'Critical vulnerabilities (past 7 days)', ioda: 'Internet outages (past 24 hours)',
@@ -386,7 +395,7 @@
   const SHORT = {
     usgs_earthquakes: ['USGS', 'USGS'], gdacs: ['GDACS', 'GDACS'], nasa_eonet: ['NASA EONET', 'NASA EONET'],
     noaa_nws_alerts: ['美國氣象局', 'NOAA NWS'], smithsonian_gvp: ['史密森尼火山計畫', 'Smithsonian GVP'],
-    advisories_us: ['美國國務院', 'US State Dept'], advisories_uk: ['英國外交部', 'UK FCDO'], advisories_au: ['澳洲外交貿易部', 'Smartraveller'],
+    advisories_us: ['美國國務院', 'US State Dept'], advisories_uk: ['英國外交部', 'UK FCDO'],
     taiwan_mnd: ['國防部', 'Taiwan MND'], unhcr_displacement: ['聯合國難民署', 'UNHCR'], usni_fleet: ['USNI News', 'USNI News'],
     ucdp_events: ['UCDP', 'UCDP'], worldbank: ['世界銀行', 'World Bank'], imf_weo: ['IMF', 'IMF'], ecb_fx: ['歐洲央行', 'ECB'],
     bis_policy_rates: ['國際清算銀行', 'BIS'], ember_electricity: ['Ember', 'Ember'], cisa_kev: ['CISA', 'CISA'], nist_nvd: ['NIST NVD', 'NIST NVD'],
@@ -402,8 +411,10 @@
   const state = {
     lang: root.dataset.lang, theme: root.dataset.theme, tab: 'brief', domains: new Set(['natural', 'security']), minSev: 0, hours: 0,
     health: null, events: [], items: [], indicators: [], econId: null, econQuery: '', loaded: false, syncedAt: 0, failed: false,
-    firstSeen: new Map(), primed: false, selected: null,
+    firstSeen: new Map(), primed: false, selected: null, legendOpen: true,
   };
+  // 圖例展開與否：記在瀏覽器；沒有紀錄時，窄螢幕預設收合以免擋住地圖
+  try { const v = localStorage.getItem('diktyo.legend'); state.legendOpen = v ? v === 'open' : innerWidth >= 700; } catch (e) { state.legendOpen = innerWidth >= 700; }
   const L10N = () => STR[state.lang];
   let n = (v) => L10N().n(v);
   const $ = (id) => document.getElementById(id);
@@ -511,7 +522,7 @@
   const itemsOf = (id) => state.items.filter((r) => r.source === id);
 
   // ================= 地圖 =================
-  let map = null, base = null, grid = null, night = null, dots = null, pulses = null, reticle = null; const markers = new Map();
+  let map = null, base = null, grid = null, night = null, termLine = null, dots = null, pulses = null, reticle = null; const markers = new Map();
   const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
   function decodeTopo(topo, name) {
     const t = topo.transform; const arcs = topo.arcs.map((arc) => {
@@ -535,13 +546,18 @@
     const lon = (((ra / rad - gmst * 15) + 540) % 360 + 360) % 360 - 180;
     return { lat: dec / rad, lon };
   }
-  // 夜間半球的多邊形：沿晨昏線走一圈，再從處於永夜的那一極收合
-  function nightRing(date) {
+  // 晨昏線：太陽仰角為 0 的那條曲線
+  function terminator(date) {
     const rad = Math.PI / 180, sun = subsolar(date);
     const dec = (Math.abs(sun.lat) < 0.05 ? 0.05 * (sun.lat < 0 ? -1 : 1) : sun.lat) * rad;
     const pts = [];
     for (let lon = -220; lon <= 220; lon += 2) pts.push([Math.atan(-Math.cos((lon - sun.lon) * rad) / Math.tan(dec)) / rad, lon]);
-    const pole = dec > 0 ? -90 : 90;
+    return { pts, pole: dec > 0 ? -90 : 90 };
+  }
+  // 夜間半球的多邊形：沿晨昏線走一圈，再從處於永夜的那一極收合。只填色不描邊，邊線另由 termLine 畫，
+  // 否則多邊形沿地圖邊緣與極區收合的那幾段也會被描出線來。
+  function nightRing(date) {
+    const { pts, pole } = terminator(date);
     return [...pts, [pole, 220], [pole, -220]];
   }
   function initMap() {
@@ -562,6 +578,7 @@
     for (let lat = -60; lat <= 60; lat += 30) lines.push([[lat, -220], [lat, 220]]);
     grid = L.polyline(lines, { renderer: baseR, interactive: false, weight: 1, color: css('--grid'), opacity: 1 }).addTo(map);
     night = L.polygon(nightRing(new Date()), { renderer: nightR, interactive: false, ...nightStyle() }).addTo(map);
+    termLine = L.polyline(terminator(new Date()).pts, { renderer: nightR, interactive: false, ...termStyle() }).addTo(map);
     dots = L.layerGroup().addTo(map); pulses = L.layerGroup().addTo(map);
     fetch('/assets/countries-50m.json').then((r) => r.json()).then((topo) => {
       base = L.geoJSON(decodeTopo(topo, 'countries'), { renderer: baseR, interactive: false, style: landStyle }).addTo(map);
@@ -573,11 +590,12 @@
     map.on('popupclose', () => select(null));
   }
   const landStyle = () => ({ fillColor: css('--land'), fillOpacity: 1, color: css('--coast'), weight: .8 });
-  const nightStyle = () => ({ fillColor: '#000', fillOpacity: 1, color: css('--term'), weight: 1, fill: true, fillRule: 'nonzero', ...(() => { const m = css('--night').match(/rgba?\(([^)]+)\)/); if (!m) return {}; const p = m[1].split(',').map((x) => x.trim()); return { fillColor: `rgb(${p[0]},${p[1]},${p[2]})`, fillOpacity: Number(p[3] ?? 1) }; })() });
+  const termStyle = () => ({ color: css('--term'), weight: 1, opacity: 1 });
+  const nightStyle = () => ({ fillColor: '#000', fillOpacity: 1, stroke: false, fill: true, fillRule: 'nonzero', ...(() => { const m = css('--night').match(/rgba?\(([^)]+)\)/); if (!m) return {}; const p = m[1].split(',').map((x) => x.trim()); return { fillColor: `rgb(${p[0]},${p[1]},${p[2]})`, fillOpacity: Number(p[3] ?? 1) }; })() });
   function restyleMap() {
     if (!map) return;
     if (base) base.setStyle(landStyle());
-    grid.setStyle({ color: css('--grid') }); night.setStyle(nightStyle());
+    grid.setStyle({ color: css('--grid') }); night.setStyle(nightStyle()); termLine.setStyle(termStyle());
     drawMarkers();
   }
   // 選取框：標出目前開啟的是地圖上哪一個點
@@ -639,9 +657,12 @@
     $('minsev').innerHTML = [0, 2, 3].map((v, i) => `<button type="button" data-min="${v}" aria-pressed="${state.minSev === v}">${esc(t.minsev[i])}</button>`).join('');
     $('window').innerHTML = WINDOWS.map((h, i) => `<button type="button" data-hours="${h}" aria-pressed="${state.hours === h}">${esc(t.windows[i])}</button>`).join('');
     const sz = [7, 9, 12, 15, 19];
-    $('legend').innerHTML = `<div class="row">${[4, 3, 2, 1, 0].map((s) => `<span><i class="sw" style="width:${sz[s]}px;height:${sz[s]}px;background:var(--s${s})"></i>${esc(t.sev[s])}</span>`).join('')}</div>`
+    $('legend').classList.toggle('collapsed', !state.legendOpen);
+    $('legend').innerHTML = `<button type="button" class="lg-toggle" aria-expanded="${state.legendOpen}" aria-label="${esc(state.legendOpen ? t.legendHide : t.legendShow)}">`
+      + `<span>${esc(t.legend)}</span><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>`
+      + `<div class="lg-body"><div class="row">${[4, 3, 2, 1, 0].map((s) => `<span><i class="sw" style="width:${sz[s]}px;height:${sz[s]}px;background:var(--s${s})"></i>${esc(t.sev[s])}</span>`).join('')}</div>`
       + `<div class="row"><span><i class="sw" style="width:11px;height:11px;background:var(--s2)"></i>${esc(t.legendShape[0])}</span><span><i class="sw ring" style="width:11px;height:11px;border-color:var(--s2)"></i>${esc(t.legendShape[1])}</span>`
-      + `<span><i class="sw ping" style="width:7px;height:7px"></i>${esc(t.legendPulse)}</span><span><i class="sw night" style="width:14px;height:10px"></i>${esc(t.legendNight)}</span></div>`;
+      + `<span><i class="sw ping" style="width:7px;height:7px"></i>${esc(t.legendPulse)}</span><span><i class="sw night" style="width:14px;height:10px"></i>${esc(t.legendNight)}</span></div></div>`;
   }
 
   // ================= 總覽 =================
@@ -732,7 +753,7 @@
       }).join('')}</table>` : empty();
       const ucdpMeta = sourceMeta('ucdp_events');
       const ucdp = evs().filter((e) => e.source === 'ucdp_events').sort((a, b) => (b.magnitude || 0) - (a.magnitude || 0)).slice(0, 12);
-      const adv = [...itemsOf('advisories_us'), ...itemsOf('advisories_au')].filter((i) => i.severity >= 3).sort(bySevTime);
+      const adv = itemsOf('advisories_us').filter((i) => i.severity >= 3).sort(bySevTime);
       const displaced = state.indicators.filter((i) => i.id === 'unhcr.displaced_from').sort((a, b) => b.value - a.value).slice(0, 12);
       return h2(t.mnd, srcLine('taiwan_mnd')) + mndTable
         + h2(t.fleet, srcLine('usni_fleet') + `<span>${esc(t.fleetNote)}</span>`) + fleetTable
@@ -863,6 +884,11 @@
   $('panel').addEventListener('change', (ev) => { if (ev.target.id === 'econsel') { state.econId = ev.target.value; drawPanel(); } });
   $('panel').addEventListener('input', (ev) => { if (ev.target.id === 'econq') { state.econQuery = ev.target.value; drawPanel(); } });
   $('health').addEventListener('click', () => setTab('sources'));
+  $('legend').addEventListener('click', (ev) => {
+    if (!ev.target.closest('.lg-toggle')) return;
+    state.legendOpen = !state.legendOpen; save('legend', state.legendOpen ? 'open' : 'closed');
+    drawControls(); document.querySelector('.lg-toggle')?.focus();
+  });
   $('lang').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-lang]'); if (!b || b.dataset.lang === state.lang) return;
     state.lang = b.dataset.lang; root.dataset.lang = state.lang; root.lang = state.lang === 'zh' ? 'zh-Hant' : 'en'; save('lang', state.lang);
@@ -888,7 +914,7 @@
       state.failed = true; state.health = null;
     }
     state.loaded = true;
-    if (night) night.setLatLngs(nightRing(new Date()));
+    if (night) { const now = new Date(); night.setLatLngs(nightRing(now)); termLine.setLatLngs(terminator(now).pts); }
     // 使用者正在輸入時不重畫右側面板，避免打斷
     const typing = document.activeElement?.id === 'econq';
     makeFormatters(); drawChrome(); drawOverview(); drawMarkers(); if (!typing) drawPanel();

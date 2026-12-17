@@ -1,4 +1,5 @@
-//! 各國外交部旅遊警示：美國國務院、英國 FCDO、澳洲 Smartraveller。
+//! 各國外交部旅遊警示：美國國務院、英國 FCDO。
+//! （澳洲 Smartraveller 會擋掉所有非瀏覽器的請求，已移除。）
 //! 等級統一為 4 請勿前往／3 重新考慮／2 提高警覺／1 一般／0 無等級資訊。
 
 use super::feed::{parse_feed, FeedEntry};
@@ -19,21 +20,6 @@ pub fn us_level(title: &str) -> u8 {
         .captures(title)
         .and_then(|c| c[1].parse().ok())
         .unwrap_or(0)
-}
-
-pub fn au_level(text: &str) -> u8 {
-    let l = text.to_ascii_lowercase();
-    if l.contains("do not travel") {
-        4
-    } else if l.contains("reconsider") {
-        3
-    } else if l.contains("high degree of caution") {
-        2
-    } else if l.contains("normal safety precautions") {
-        1
-    } else {
-        0
-    }
 }
 
 /// 從「Country - Level 3: Reconsider Travel」「Country Travel Advisory」這類標題取出國名。
@@ -85,14 +71,6 @@ pub fn parse_uk(xml: &str) -> Result<Payload> {
     Ok(to_items(UK_META.id, "UK", entries, |_| 0, 80))
 }
 
-pub fn parse_au(xml: &str) -> Result<Payload> {
-    let entries = parse_feed(xml)?;
-    if entries.is_empty() {
-        bail!("澳洲 Smartraveller feed 沒有任何項目");
-    }
-    Ok(to_items(AU_META.id, "AU", entries, |e| au_level(&format!("{} {}", e.title, e.summary)), 300))
-}
-
 pub struct UsState;
 static US_META: SourceMeta = SourceMeta {
     id: "advisories_us",
@@ -137,28 +115,6 @@ impl Source for UkFcdo {
     }
 }
 
-pub struct AuSmartraveller;
-static AU_META: SourceMeta = SourceMeta {
-    id: "advisories_au",
-    name: "澳洲外交貿易部旅遊警示",
-    name_en: "Australian Smartraveller advisories",
-    provider: "Australian Department of Foreign Affairs and Trade (Smartraveller)",
-    domain: Domain::Security,
-    homepage: "https://www.smartraveller.gov.au",
-    interval_secs: 3600,
-    class: "government",
-    requires_env: None,
-};
-#[async_trait]
-impl Source for AuSmartraveller {
-    fn meta(&self) -> &SourceMeta {
-        &AU_META
-    }
-    async fn fetch(&self, http: &Http) -> Result<Payload> {
-        parse_au(&http.get_text("https://www.smartraveller.gov.au/countries/documents/index.rss", FEED_ACCEPT).await?)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -174,14 +130,5 @@ mod tests {
         assert_eq!(p.items[0].extra["country"], "Yemen");
         assert_eq!(p.items[1].severity, 1);
         assert_eq!(p.items[0].tags, vec!["US", "level:4"]);
-    }
-
-    #[test]
-    fn au_levels() {
-        assert_eq!(au_level("We advise: Do not travel to X"), 4);
-        assert_eq!(au_level("Reconsider your need to travel"), 3);
-        assert_eq!(au_level("Exercise a high degree of caution"), 2);
-        assert_eq!(au_level("Exercise normal safety precautions"), 1);
-        assert_eq!(au_level("Updated"), 0);
     }
 }

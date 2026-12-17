@@ -14,7 +14,7 @@ from UCDP, none of them needs an API key. Everything compiles into a single exec
 scheduled fetching → normalisation → in-memory and on-disk cache → REST API + built-in web map.
 
 The original project has about 2 million lines of TypeScript and 1,430 source hosts; this version has about
-4,000 lines of Rust and 22 sources.
+4,000 lines of Rust and 21 sources.
 
 ## Interface
 
@@ -22,17 +22,25 @@ The original project has about 2 million lines of TypeScript and 1,430 source ho
   number of severe or critical events (for cyber, newly exploited vulnerabilities in the past 7 days), the
   spread across severity levels, and the single most important item. The economy cell shows EUR/USD and the
   US and euro area policy rates. Clicking a cell switches the map layer and the side panel to that topic.
-- **Map**: styled like a nautical chart, with country borders from embedded Natural Earth data, so no tile
-  server is needed. Solid dots are natural hazards and rings are security events; colour and size both
-  show severity.
+- **Map**: drawn from embedded Natural Earth borders, so no tile server is needed. Solid dots are natural
+  hazards and rings are security events; colour and size both show severity. The interface itself uses no
+  colour, so colour on screen always means data.
+- **Live cues, each tied to data**: the shaded area is where it is night right now, with the day/night line
+  recomputed every minute; events from the past 6 hours send out a ripple; items that arrive while the page
+  is open are tagged "New" for 15 minutes; the header shows UTC, local time and seconds since the last sync.
+- **Filters on the map**: layers, minimum severity and time range (24 hours, 7 days, 30 days, all). The time
+  range also applies to the overview counts and the lists.
+- **Selecting an event**: click a dot or a list row to open its details with coordinates and UTC time; a
+  bracket marks the selected dot. The cursor's coordinates show in the map corner.
 - **Brief**: items rated elevated or above from every source in one list. Within each severity level,
   sources take turns, up to 3 items each.
 - **Language**: switch between Traditional Chinese and English in the top-right corner. The default follows
   the browser language; `?lang=zh` or `?lang=en` forces one. Text that comes from a source (USGS place
   names, news headlines) stays in its original language; generated text, country names and currency names
   follow the chosen language.
-- **Light and dark**: follows the system setting by default and can be switched in the top-right corner.
-  The choice is remembered in the browser.
+- **Night and day themes**: dark by default, with a light theme one click away in the top-right corner
+  (`?theme=light` or `?theme=dark` forces one). The choice is remembered in the browser.
+- **Type**: Sofia Sans for text, Sofia Sans Extra Condensed for the brand and large figures.
 
 Severity has five levels (info, advisory, elevated, severe, critical), converted from each source's own
 scale to make filtering and sorting easier. Levels are only roughly comparable across sources. So that the
@@ -71,20 +79,20 @@ $env:DIKTYO_USER_AGENT = "diktyo/0.1 (you@example.com)"
 .\diktyo.exe
 ```
 
-Once it is running, open <http://127.0.0.1:8787/> in a browser. Press Ctrl+C to stop it.
+Once it is running, open <http://127.0.0.1:8080/> in a browser. Press Ctrl+C to stop it.
 
 The Windows build is not code-signed, so SmartScreen may show "Windows protected your PC" the first time.
 After confirming the file came from your own GitHub Release and its SHA-256 matches the `.sha256` file,
 choose "More info" → "Run anyway".
 By default it only listens on this computer (127.0.0.1), so the firewall does not ask. If you set
-`DIKTYO_BIND` to `0.0.0.0:8787`, Windows Firewall will ask whether to allow it.
+`DIKTYO_BIND` to `0.0.0.0:8080`, Windows Firewall will ask whether to allow it.
 
 ## Build from source
 
 ```bash
 cargo build --release
 DIKTYO_USER_AGENT="diktyo/0.1 (you@example.com)" ./target/release/diktyo
-# then open http://127.0.0.1:8787/
+# then open http://127.0.0.1:8080/
 ```
 
 First check that each source can be reached from your network:
@@ -97,7 +105,7 @@ cargo test                       # parser unit tests
 
 | Environment variable | Default | Description |
 |---|---|---|
-| `DIKTYO_BIND` | `127.0.0.1:8787` | Listen address. To serve others, put a reverse proxy with access control in front |
+| `DIKTYO_BIND` | `127.0.0.1:8080` | Listen address. To serve others, put a reverse proxy with access control in front |
 | `DIKTYO_DATA_DIR` | `./data` | On-disk cache directory; `none` keeps everything in memory |
 | `DIKTYO_USER_AGENT` | built-in string | User-Agent for outgoing requests. NOAA asks for contact details |
 | `DIKTYO_DISABLE` | empty | Comma-separated source ids to turn off |
@@ -115,7 +123,6 @@ cargo test                       # parser unit tests
 | `smithsonian_gvp` | Hazards | Smithsonian Global Volcanism Program / USGS | Weekly volcanic activity report | 6 h |
 | `advisories_us` | Security | US Department of State | Travel advisories (levels 1–4) | 1 h |
 | `advisories_uk` | Security | UK Foreign, Commonwealth & Development Office | Recent travel advice updates (no levels) | 1 h |
-| `advisories_au` | Security | Australian Department of Foreign Affairs and Trade | Travel advisories | 1 h |
 | `taiwan_mnd` | Security | Ministry of National Defense, R.O.C. (Taiwan) | Daily PLA aircraft and ship counts around Taiwan | 1 h |
 | `unhcr_displacement` | Security | UNHCR | Displaced and hosted populations by country (annual) | 1 day |
 | `usni_fleet` | Security | USNI News (independent) | Weekly US Navy capital ship deployments, region-level only | 6 h |
@@ -155,6 +162,7 @@ Notes:
 |---|---|
 | FRED, US EIA, GIE AGSI+ gas storage, NASA FIRMS | Need a free registered API key |
 | Cloudflare Radar outages | Needs an API token |
+| Australian Smartraveller travel advisories | The site does not respond to requests from programs, only to browsers |
 | The original project's ~990 news RSS feeds, Telegram, X, live streams, prediction markets, AIS / ADS-B | Not official or large, stable sources |
 | Country instability index (CII), AI summaries, accounts and paid features, MCP, desktop app | Outside the scope of this rewrite |
 
@@ -197,8 +205,8 @@ the source is shown as "key not set" and is never scheduled.
   to end against the live endpoints yet**. Run `--once` first; if a source fails, the error says whether it
   was the connection, the HTTP status or the format.
 - Lower confidence: `ioda_outages` and `ripe_routing` (response fields written from memory),
-  `smithsonian_gvp` (feed URL and coordinate fields written from memory), `imf_weo` (the IMF sometimes blocks
-  non-browser requests), and `taiwan_mnd` and `usni_fleet` (web page parsing).
+  `smithsonian_gvp` (feed URL and coordinate fields written from memory), `imf_weo` (uses the IMF SDMX 3.0
+  API; query format taken from third-party guides), and `taiwan_mnd` and `usni_fleet` (web page parsing).
 - The endpoints and fields for `usni_fleet`, `ember_electricity` and `ucdp_events` were ported from the
   original project's current code, so confidence in them is higher.
 
@@ -206,7 +214,8 @@ Licences and attribution are in [`NOTICE.md`](NOTICE.md).
 
 ## Build and release (GitHub Actions)
 
-On every push to `main` and every pull request, `.github/workflows/build.yml`:
+`.github/workflows/build.yml` runs only when started by hand. Open the Actions tab, choose **build**, press
+**Run workflow** and enter a version number such as `v0.1.0`. The workflow:
 
 1. runs the unit tests and clippy;
 2. builds three versions on GitHub's native runners:
@@ -215,11 +224,7 @@ On every push to `main` and every pull request, `.github/workflows/build.yml`:
 3. checks that each executable starts (and, on Linux, that it is statically linked), packs it as `.tar.gz`
    (Linux) or `.zip` (Windows) with a SHA-256 checksum file, and uploads it as a workflow artifact.
 
-Pushing a tag that starts with `v` also creates a GitHub Release with the files for all three platforms:
+4. creates a GitHub Release named after the version you entered, on the commit the workflow ran from, with the
+   files for all three platforms.
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-Keep the tag in step with `version` in `Cargo.toml`.
+Keep the version in step with `version` in `Cargo.toml`.
