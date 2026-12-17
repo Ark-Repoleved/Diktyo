@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ΔΙΚΤΥΟ｜全球情勢儀表板</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4 L29 27 H3 Z' fill='none' stroke='%23a3236e' stroke-width='3.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/leaflet.css">
+<script>
+  // 在第一次繪製前決定主題與語言，避免閃爍
+  (function () {
+    var store = {};
+    try { store.theme = localStorage.getItem('diktyo.theme'); store.lang = localStorage.getItem('diktyo.lang'); } catch (e) {}
+    var q = new URLSearchParams(location.search).get('lang');
+    var lang = q === 'en' || q === 'zh' ? q : store.lang || ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en');
+    var theme = store.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.lang = lang;
+    document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
+  })();
+</script>
+<style>
+  @font-face { font-family: "Sofia Sans"; font-weight: 400; font-display: swap; src: url(/assets/sofia-sans-400.woff2) format("woff2"); }
+  @font-face { font-family: "Sofia Sans"; font-weight: 600; font-display: swap; src: url(/assets/sofia-sans-600.woff2) format("woff2"); }
+  @font-face { font-family: "Sofia Sans XC"; font-weight: 600; font-display: swap; src: url(/assets/sofia-sans-xc-600.woff2) format("woff2"); }
+  @font-face { font-family: "Sofia Sans XC"; font-weight: 700; font-display: swap; src: url(/assets/sofia-sans-xc-greek-700.woff2) format("woff2"); unicode-range: U+0370-03FF; }
+
+  /* 白天海圖 */
+  :root {
+    --sea: #dbe8ee; --land: #f1ead6; --coast: #cbbf9e; --grid: rgba(20, 40, 54, .09);
+    --paper: #f8fafb; --sunk: #eef3f5; --ink: #142836; --muted: #5a6c78; --faint: #8797a2;
+    --rule: #d6e0e4; --rule-strong: #b9c8cf;
+    --accent: #a3236e; --accent-wash: rgba(163, 35, 110, .09);
+    --s0: #93a2ab; --s1: #5d86a8; --s2: #f0ad12; --s3: #f18a59; --s4: #dc3c3d;
+    --bar-pos: #5d86a8; --bar-neg: #d98a2b; --marker-ring: rgba(20, 40, 54, .55);
+    --ok: #14803a; --warn: #a86a00; --bad: #c22f30;
+    --cond: "Sofia Sans XC", "Sofia Sans", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    --sans: "Sofia Sans", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    color-scheme: light;
+  }
+  /* 夜間海圖 */
+  :root[data-theme="dark"] {
+    --sea: #0c1d2a; --land: #192d3c; --coast: #2b4558; --grid: rgba(180, 210, 225, .07);
+    --paper: #0f2231; --sunk: #0b1a26; --ink: #e2ebef; --muted: #91a6b2; --faint: #687f8d;
+    --rule: #1f3647; --rule-strong: #2e4a5e;
+    --accent: #e27ab6; --accent-wash: rgba(226, 122, 182, .12);
+    --s0: #6c8290; --s1: #6f9cc0; --bar-pos: #6f9cc0; --bar-neg: #e09a45; --marker-ring: rgba(5, 14, 20, .7);
+    --ok: #4fc47b; --warn: #f0ad12; --bad: #f06a6a;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--accent); }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ---------- 頁首 ---------- */
+  header { display: flex; align-items: center; gap: 20px; padding: 10px 20px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+  .brand { display: flex; align-items: baseline; gap: 12px; margin: 0; font-weight: 400; }
+  .brand b { font: 700 30px/1 var(--cond); letter-spacing: .07em; }
+  .brand span { color: var(--muted); font-size: 15px; }
+  .tools { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .health { display: inline-flex; align-items: center; gap: 8px; background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 12px 4px 10px; cursor: pointer; color: var(--muted); font-size: 13px; }
+  .health:hover { border-color: var(--rule-strong); color: var(--ink); }
+  .health i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; padding: 2px; gap: 2px; }
+  .seg button { border: 0; background: none; border-radius: 6px; padding: 3px 10px; cursor: pointer; color: var(--muted); font-size: 13px; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .icon-btn { border: 1px solid var(--rule); background: none; border-radius: 8px; width: 32px; height: 30px; cursor: pointer; display: grid; place-items: center; color: var(--muted); }
+  .icon-btn:hover { color: var(--ink); border-color: var(--rule-strong); }
+
+  /* ---------- 總覽列：一條儀表帶，不是四張卡片 ---------- */
+  .overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--rule); background: var(--sunk); }
+  .gauge { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; grid-template-areas: "name name" "fig fig" "bar bar" "top top"; row-gap: 6px; padding: 12px 20px 14px; border-right: 1px solid var(--rule); cursor: pointer; min-width: 0; position: relative; }
+  .gauge:last-child { border-right: 0; }
+  .gauge:hover { background: var(--paper); }
+  .gauge[aria-pressed="true"] { background: var(--paper); box-shadow: inset 0 -3px 0 var(--accent); }
+  .gauge:focus-visible { outline-offset: -3px; }
+  .g-name { grid-area: name; font-size: 14px; font-weight: 600; }
+  .g-fig { grid-area: fig; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .g-fig b { font: 600 40px/1 var(--cond); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .g-fig span { color: var(--muted); font-size: 13px; }
+  .g-bar { grid-area: bar; display: flex; gap: 2px; height: 6px; }
+  .g-bar i { display: block; height: 100%; border-radius: 999px; min-width: 6px; }
+  .g-bar .empty { flex: 1; background: var(--rule); }
+  .g-top { grid-area: top; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-top em { font-style: normal; color: var(--ink); }
+  .g-figs { grid-area: fig / fig / top / top; display: grid; gap: 6px; align-content: start; }
+  .g-figs div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; border-bottom: 1px solid var(--rule); padding-bottom: 5px; }
+  .g-figs div:last-child { border-bottom: 0; }
+  .g-figs span { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .g-figs b { flex: none; }
+  .g-figs b { font: 600 22px/1 var(--cond); font-variant-numeric: tabular-nums; }
+
+  /* ---------- 主體 ---------- */
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(360px, 1fr); }
+  .chart { position: relative; min-height: 0; border-right: 1px solid var(--rule); background: var(--sea); }
+  #map { position: absolute; inset: 0; background: var(--sea); font: inherit; }
+  .map-note { position: absolute; inset: 0; display: none; place-items: center; color: var(--muted); padding: 24px; text-align: center; }
+  .layer-ctl { position: absolute; z-index: 500; top: 12px; left: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .layer-ctl .seg { background: var(--paper); border-color: var(--rule-strong); }
+  .legend { position: absolute; z-index: 500; left: 12px; bottom: 12px; background: var(--paper); border: 1px solid var(--rule-strong); border-radius: 8px; padding: 8px 12px; font-size: 12px; color: var(--muted); display: grid; gap: 6px; max-width: calc(100% - 24px); }
+  .legend .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .legend .row span { display: inline-flex; align-items: center; gap: 5px; }
+  .sw { display: inline-block; border-radius: 50%; border: 1px solid var(--marker-ring); }
+  .sw.ring { background: none !important; border-width: 2.5px; }
+
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--paper); }
+  .tabs { display: flex; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; padding: 0 12px; }
+  .tabs button { background: none; border: 0; padding: 12px 10px 10px; cursor: pointer; color: var(--muted); white-space: nowrap; border-bottom: 2px solid transparent; font-size: 14px; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .panel { flex: 1; overflow-y: auto; padding: 4px 20px 32px; }
+  h2 { font-size: 15px; font-weight: 600; margin: 22px 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 10px; display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; }
+  .sub a { color: var(--muted); }
+
+  /* 清單列 */
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list > li { padding: 10px 0; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: start; }
+  ul.list.plain > li { grid-template-columns: 1fr; }
+  ul.list > li[data-ev] { cursor: pointer; }
+  ul.list > li[data-ev]:hover .t { color: var(--accent); }
+  .t { margin: 0; overflow-wrap: anywhere; }
+  .m { margin: 2px 0 0; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; overflow-wrap: anywhere; }
+  .tag { display: inline-block; font-size: 12px; border: 1px solid var(--rule-strong); border-radius: 4px; padding: 0 6px; color: var(--muted); }
+  .sev { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; padding-top: 1px; }
+  .sev::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--marker-ring) inset; }
+  .sev.ring::before { background: none; box-shadow: 0 0 0 2.5px var(--c) inset; }
+  .more { color: var(--muted); font-size: 13px; padding: 12px 0 0; }
+  .empty { color: var(--muted); padding: 16px 0; }
+
+  /* 表格 */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.nowrap { white-space: nowrap; }
+  td.muted { color: var(--muted); font-size: 13px; }
+  .figure { font: 600 17px/1.2 var(--cond); font-variant-numeric: tabular-nums; }
+
+  /* 經濟排行 */
+  .controls { display: flex; gap: 8px; margin: 16px 0 6px; flex-wrap: wrap; }
+  .controls select, .controls input { background: var(--paper); border: 1px solid var(--rule-strong); border-radius: 8px; padding: 6px 10px; min-width: 0; }
+  .controls select { flex: 2 1 220px; }
+  .controls input { flex: 1 1 140px; }
+  .rank td { padding-top: 6px; padding-bottom: 6px; }
+  .rank .bar { position: relative; height: 8px; min-width: 80px; }
+  .rank .bar i { position: absolute; top: 0; height: 100%; border-radius: 4px; background: var(--bar-pos); }
+  .rank .bar i.neg { background: var(--bar-neg); }
+  .rank .bar b { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--rule-strong); }
+  .rank .who small { color: var(--faint); margin-left: 6px; }
+
+  /* 來源狀態 */
+  .st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; }
+  .st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .st-ok { color: var(--ok); } .st-stale { color: var(--warn); } .st-error { color: var(--bad); }
+  .st-pending, .st-disabled { color: var(--faint); }
+  .err { color: var(--bad); font-size: 13px; margin: 2px 0 0; overflow-wrap: anywhere; }
+  .colophon { color: var(--muted); font-size: 13px; margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--rule); }
+
+  /* Leaflet 外觀 */
+  .leaflet-container { background: var(--sea); font: inherit; }
+  .leaflet-bar a, .leaflet-bar a:hover { background: var(--paper); color: var(--ink); border-color: var(--rule); }
+  .leaflet-bar { border: 1px solid var(--rule-strong) !important; box-shadow: none !important; }
+  .leaflet-control-attribution { background: color-mix(in srgb, var(--paper) 85%, transparent) !important; color: var(--muted) !important; font-size: 11px; }
+  .leaflet-control-attribution a { color: var(--muted) !important; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--paper); color: var(--ink); box-shadow: 0 6px 24px rgba(10, 25, 35, .18); border: 1px solid var(--rule-strong); }
+  .leaflet-popup-content-wrapper { border-radius: 10px; }
+  .leaflet-popup-content { margin: 12px 14px; font-size: 14px; line-height: 1.45; }
+  .leaflet-popup-content .t { font-weight: 600; }
+  .leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+  .leaflet-tooltip { background: var(--ink); color: var(--paper); border: 0; box-shadow: none; font: 13px/1.35 var(--sans); padding: 4px 8px; border-radius: 6px; max-width: 280px; white-space: normal; }
+  .leaflet-tooltip::before { display: none; }
+
+  @media (max-width: 1100px) {
+    .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gauge:nth-child(2) { border-right: 0; }
+    .gauge:nth-child(-n+2) { border-bottom: 1px solid var(--rule); }
+  }
+  @media (max-width: 860px) {
+    body { height: auto; }
+    header { padding: 10px 14px; gap: 10px; }
+    .brand b { font-size: 26px; }
+    .tools { margin-left: 0; width: 100%; }
+    .gauge { padding: 10px 14px 12px; }
+    .g-fig b { font-size: 32px; }
+    .g-figs b { font-size: 19px; }
+    .g-figs small { display: none; }
+    main { grid-template-columns: 1fr; grid-template-rows: 52vh auto; }
+    .chart { border-right: 0; border-bottom: 1px solid var(--rule); }
+    .legend { font-size: 11px; }
+    .panel { overflow: visible; padding: 4px 14px 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="brand"><b aria-label="ΔΙΚΤΥΟ">ΔΙΚΤΥΟ</b><span data-i18n="subtitle"></span></h1>
+  <div class="tools">
+    <button class="health" id="health" type="button"><i></i><span></span></button>
+    <div class="seg" role="group" id="lang" data-i18n-label="language">
+      <button type="button" data-lang="zh">繁中</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+    <button class="icon-btn" id="theme" type="button">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg>
+    </button>
+  </div>
+</header>
+
+<nav class="overview" id="overview"></nav>
+
+<main>
+  <section class="chart" id="chart">
+    <div id="map"></div>
+    <div class="map-note" id="mapnote"></div>
+    <div class="layer-ctl">
+      <div class="seg" role="group" id="layers"></div>
+      <div class="seg" role="group" id="minsev"></div>
+    </div>
+    <div class="legend" id="legend"></div>
+  </section>
+  <aside>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="panel" role="tabpanel" id="panel" tabindex="-1"></div>
+  </aside>
+</main>
+
+<script src="/assets/leaflet.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  // ================= 文字 =================
+  const STR = {
+    zh: {
+      subtitle: '全球情勢儀表板', language: '語言', theme: '切換深淺色',
+      health: (ok, all) => `${ok}/${all} 個來源正常`, healthDown: '無法連上服務',
+      dom: { natural: '天災', security: '安全', cyber: '資安', economy: '經濟', news: '新聞' },
+      tabs: { brief: '重點', natural: '天災', security: '安全', economy: '經濟', cyber: '資安', news: '新聞', sources: '來源' },
+      sev: ['資訊', '注意', '警戒', '嚴重', '危急'],
+      severeEvents: '件嚴重以上事件', newKev: '個新增遭利用漏洞（7 日）',
+      eurusd: 'EUR/USD', usRate: '美國政策利率', euRate: '歐元區政策利率',
+      none: '目前沒有資料', noneMatch: '目前沒有符合條件的事件',
+      layersAll: '全部', minsev: ['全部', '警戒以上', '嚴重以上'],
+      legendShape: ['實心：天災', '空心：安全'], legendSize: '圓點愈大愈嚴重',
+      briefTitle: '各來源的重大項目', briefSub: '警戒以上，依嚴重度排序；同一等級內輪流列出各來源，每個來源最多 3 則。',
+      showing: (a, b) => `顯示 ${a} 則，共 ${b} 則`,
+      natTitle: '天災事件', natUsWx: '美國氣象警報（無座標）', volcano: '火山週報（無座標）',
+      mnd: '臺海周邊共軍動態', mndCols: ['日期', '共機架次', '越中線或進入空識區', '共艦', '公務船'],
+      fleet: '美國海軍主力艦', fleetCols: ['艦艇', '海域', '狀態'], fleetNote: '民間來源，每週更新；位置只到海域，不是即時座標。',
+      ucdp: '武裝衝突：死亡人數最多的事件', ucdpOff: '尚未設定 UCDP_ACCESS_TOKEN，這個來源停用中。設定後重新啟動即可。',
+      advTitle: '旅遊警示：請勿前往與重新考慮', advSub: '美國國務院與澳洲外交貿易部目前列為第 3、4 級的國家。',
+      ukTitle: '英國旅遊建議：最近更新', displaced: '流離失所人數最多的來源國', displacedCols: ['來源國', '人數', '年度'],
+      econPick: '指標', econFilter: '篩選國家或代碼', econCols: ['經濟體', '數值', '期間'], econCount: (n) => `${n} 個經濟體`,
+      kev: '已知遭利用漏洞：最近新增', nvd: '重大漏洞（近 7 日）', ioda: '各國網路中斷（近 24 小時）',
+      ripe: '路由可見度低於基準的國家', ripeNone: '觀察名單內沒有國家明顯低於基準。',
+      newsTitle: '通訊社頭條', newsSub: '只顯示標題，點擊前往原站。',
+      srcTitle: '資料來源', srcCols: ['來源', '狀態', '筆數', '更新'],
+      status: { ok: '正常', stale: '過期', error: '失敗', pending: '等待中', disabled: '未設定金鑰' },
+      cls: { government: '政府機關', igo: '國際組織', academic: '學術機構', nonprofit: '非營利組織', media: '媒體' },
+      keyMissing: (k) => `需要設定 ${k}`,
+      colophon: 'ΔΙΚΤΥΟ 是 <a href="https://github.com/koala73/worldmonitor" target="_blank" rel="noopener">World Monitor</a> 的非官方精簡重寫，與原專案沒有隸屬關係。以 AGPL-3.0 授權。地圖：Natural Earth。',
+      source: '原始資料', mapFail: '地圖元件無法載入，右側清單仍可正常使用。',
+      kind: { earthquake: '地震', wildfire: '野火', storm: '風暴', cyclone: '熱帶氣旋', volcano: '火山', flood: '洪水', drought: '乾旱',
+        weather: '氣象警報', military: '軍事動態', naval: '艦隊部署', conflict: '武裝衝突', ice: '海冰', dust: '沙塵', landslide: '山崩',
+        tsunami: '海嘯', temperature: '極端氣溫', snow: '降雪', water: '水色異常', manmade: '人為事件', other: '其他' },
+      tag: { ransomware: '勒索軟體', 'taiwan-strait': '臺海', 'volcano:new': '新活動', 'volcano:ongoing': '持續活動',
+        'kind:carrier': '航空母艦', 'kind:amphibious': '兩棲艦', 'status:deployed': '部署中', 'status:underway': '航行中',
+        'status:in-port': '在港', 'status:unknown': '狀態未述',
+        'level:4': '請勿前往', 'level:3': '重新考慮', 'level:2': '提高警覺', 'level:1': '一般注意', 'level:0': '未標示等級' },
+      units: { people: '人', 'per EUR': '每 1 歐元', '% GDP': '占 GDP %', '%': '%', TWh: 'TWh' },
+      violence: { 1: '國家涉入的衝突', 2: '非國家武裝團體之間', 3: '針對平民的暴力', 0: '未分類' },
+      fmt: {
+        mnd: (x) => `共機 ${n(x.aircraft_sorties)} 架次、共艦 ${n(x.plan_ships)} 艘、公務船 ${n(x.official_ships)} 艘`,
+        mndBrief: (x) => `臺海周邊：共機 ${n(x.aircraft_sorties)} 架次、共艦 ${n(x.plan_ships)} 艘`,
+        usni: (x) => `${x.region}：${x.lead} (${x.lead_hull})${x.count > 1 ? ` 等 ${x.count} 艘` : ''}`,
+        ucdp: (x) => `${x.country}：${x.side_a} 對 ${x.side_b}`,
+        ucdpMeta: (x) => `估計死亡 ${fmtInt(x.deaths)} 人`,
+        ripe: (x) => `${country(x.country)}：可見 IPv4 前綴比基準少 ${x.drop_pct}%`,
+        ripeMeta: (x) => `目前 ${fmtInt(x.latest)} 個，7 日中位數 ${fmtInt(x.baseline)} 個`,
+        ioda: (x) => `${country(x.country)}：偵測到 ${x.event_count} 起連線異常`,
+        iodaMeta: (x) => `IODA 中斷分數 ${fmtInt(x.score)}`,
+        mndCross: (c) => `${c} 架次越過中線或進入空識區`,
+      },
+      n: (v) => (v == null ? '未公布' : v),
+      ago: 'zh-Hant',
+    },
+    en: {
+      subtitle: 'Global situation dashboard', language: 'Language', theme: 'Switch light or dark',
+      health: (ok, all) => `${ok} of ${all} sources live`, healthDown: 'Service unreachable',
+      dom: { natural: 'Natural hazards', security: 'Security', cyber: 'Cyber', economy: 'Economy', news: 'News' },
+      tabs: { brief: 'Brief', natural: 'Hazards', security: 'Security', economy: 'Economy', cyber: 'Cyber', news: 'News', sources: 'Sources' },
+      sev: ['Info', 'Advisory', 'Elevated', 'Severe', 'Critical'],
+      severeEvents: 'severe or critical events', newKev: 'newly exploited flaws (7 days)',
+      eurusd: 'EUR/USD', usRate: 'US policy rate', euRate: 'Euro area policy rate',
+      none: 'No data yet', noneMatch: 'No events match these filters',
+      layersAll: 'All', minsev: ['All', 'Elevated+', 'Severe+'],
+      legendShape: ['Solid: hazard', 'Ring: security'], legendSize: 'Larger dot means more severe',
+      briefTitle: 'What matters across sources', briefSub: 'Elevated and above, by severity; sources take turns within each level, up to 3 each.',
+      showing: (a, b) => `Showing ${a} of ${b}`,
+      natTitle: 'Hazard events', natUsWx: 'US weather alerts without coordinates', volcano: 'Volcano reports without coordinates',
+      mnd: 'PLA activity around Taiwan', mndCols: ['Date', 'Aircraft', 'Crossed median line or ADIZ', 'PLAN ships', 'Official ships'],
+      fleet: 'US Navy capital ships', fleetCols: ['Ship', 'Waters', 'Status'], fleetNote: 'Independent source, updated weekly; positions are sea areas, not live coordinates.',
+      ucdp: 'Armed conflict: deadliest events', ucdpOff: 'UCDP_ACCESS_TOKEN is not set, so this source is off. Set it and restart.',
+      advTitle: 'Travel advisories: do not travel and reconsider', advSub: 'Countries at level 3 or 4 from the US State Department and Australia’s Smartraveller.',
+      ukTitle: 'UK travel advice: recent updates', displaced: 'Largest displaced populations by origin', displacedCols: ['Origin', 'People', 'Year'],
+      econPick: 'Indicator', econFilter: 'Filter by country or code', econCols: ['Economy', 'Value', 'Period'], econCount: (n) => `${n} economies`,
+      kev: 'Known exploited vulnerabilities: latest', nvd: 'Critical vulnerabilities (past 7 days)', ioda: 'Internet outages (past 24 hours)',
+      ripe: 'Countries below their routing baseline', ripeNone: 'No watched country is clearly below its baseline.',
+      newsTitle: 'Wire headlines', newsSub: 'Headlines only; open a story on the publisher’s site.',
+      srcTitle: 'Data sources', srcCols: ['Source', 'Status', 'Records', 'Updated'],
+      status: { ok: 'Live', stale: 'Stale', error: 'Failing', pending: 'Waiting', disabled: 'Key not set' },
+      cls: { government: 'Government', igo: 'Intergovernmental', academic: 'Academic', nonprofit: 'Nonprofit', media: 'Media' },
+      keyMissing: (k) => `Needs ${k}`,
+      colophon: 'ΔΙΚΤΥΟ is an unofficial, slimmed-down rewrite of <a href="https://github.com/koala73/worldmonitor" target="_blank" rel="noopener">World Monitor</a> and is not affiliated with it. Licensed under AGPL-3.0. Map data: Natural Earth.',
+      source: 'Source data', mapFail: 'The map could not load. The lists on the right still work.',
+      kind: { earthquake: 'Earthquake', wildfire: 'Wildfire', storm: 'Storm', cyclone: 'Tropical cyclone', volcano: 'Volcano', flood: 'Flood', drought: 'Drought',
+        weather: 'Weather alert', military: 'Military activity', naval: 'Fleet deployment', conflict: 'Armed conflict', ice: 'Sea ice', dust: 'Dust', landslide: 'Landslide',
+        tsunami: 'Tsunami', temperature: 'Extreme temperature', snow: 'Snow', water: 'Water colour', manmade: 'Man-made', other: 'Other' },
+      tag: { ransomware: 'Ransomware', 'taiwan-strait': 'Taiwan Strait', 'volcano:new': 'New activity', 'volcano:ongoing': 'Ongoing',
+        'kind:carrier': 'Aircraft carrier', 'kind:amphibious': 'Amphibious ship', 'status:deployed': 'Deployed', 'status:underway': 'Underway',
+        'status:in-port': 'In port', 'status:unknown': 'Status not stated',
+        'level:4': 'Do not travel', 'level:3': 'Reconsider travel', 'level:2': 'High caution', 'level:1': 'Normal precautions', 'level:0': 'No level given' },
+      units: { people: 'people', 'per EUR': 'per euro', '% GDP': '% of GDP', '%': '%', TWh: 'TWh' },
+      violence: { 1: 'State-based conflict', 2: 'Non-state conflict', 3: 'Violence against civilians', 0: 'Unclassified' },
+      fmt: {
+        mnd: (x) => `${n(x.aircraft_sorties)} aircraft sorties, ${n(x.plan_ships)} PLAN ships, ${n(x.official_ships)} official ships`,
+        mndBrief: (x) => `Near Taiwan: ${n(x.aircraft_sorties)} PLA aircraft sorties, ${n(x.plan_ships)} PLAN ships`,
+        usni: (x) => `${x.region}: ${x.lead} (${x.lead_hull})${x.count > 1 ? ` +${x.count - 1} more` : ''}`,
+        ucdp: (x) => `${x.country}: ${x.side_a} vs ${x.side_b}`,
+        ucdpMeta: (x) => `${fmtInt(x.deaths)} deaths (best estimate)`,
+        ripe: (x) => `${country(x.country)}: visible IPv4 prefixes ${x.drop_pct}% below baseline`,
+        ripeMeta: (x) => `${fmtInt(x.latest)} now, 7-day median ${fmtInt(x.baseline)}`,
+        ioda: (x) => `${country(x.country)}: ${x.event_count} connectivity anomalies`,
+        iodaMeta: (x) => `IODA outage score ${fmtInt(x.score)}`,
+        mndCross: (c) => `${c} crossed the median line or entered the ADIZ`,
+      },
+      n: (v) => (v == null ? 'n/a' : v),
+      ago: 'en',
+    },
+  };
+  // 來源簡稱
+  const SHORT = {
+    usgs_earthquakes: ['USGS', 'USGS'], gdacs: ['GDACS', 'GDACS'], nasa_eonet: ['NASA EONET', 'NASA EONET'],
+    noaa_nws_alerts: ['美國氣象局', 'NOAA NWS'], smithsonian_gvp: ['史密森尼火山計畫', 'Smithsonian GVP'],
+    advisories_us: ['美國國務院', 'US State Dept'], advisories_uk: ['英國外交部', 'UK FCDO'], advisories_au: ['澳洲外交貿易部', 'Smartraveller'],
+    taiwan_mnd: ['國防部', 'Taiwan MND'], unhcr_displacement: ['聯合國難民署', 'UNHCR'], usni_fleet: ['USNI News', 'USNI News'],
+    ucdp_events: ['UCDP', 'UCDP'], worldbank: ['世界銀行', 'World Bank'], imf_weo: ['IMF', 'IMF'], ecb_fx: ['歐洲央行', 'ECB'],
+    bis_policy_rates: ['國際清算銀行', 'BIS'], ember_electricity: ['Ember', 'Ember'], cisa_kev: ['CISA', 'CISA'], nist_nvd: ['NIST NVD', 'NIST NVD'],
+    ioda_outages: ['IODA', 'IODA'], ripe_routing: ['RIPE NCC', 'RIPE NCC'], news_wires: ['通訊社', 'Wires'],
+  };
+  const ISO3TO2 = (() => { const s = 'AFGAFALBALDZADZASMASANDADAGOAOAIAAIATAAQATGAGARGARARMAMABWAWAUSAUAUTATAZEAZBHSBSBHRBHBGDBDBRBBBBLRBYBELBEBLZBZBENBJBMUBMBTNBTBOLBOBIHBABWABWBVTBVBRABRIOTIOBRNBNBGRBGBFABFBDIBIKHMKHCMRCMCANCACPVCVCYMKYCAFCFTCDTDCHLCLCHNCNCXRCXCCKCCCOLCOCOMKMCOGCGCODCDCOKCKCRICRCIVCIHRVHRCUBCUCYPCYCZECZDNKDKDJIDJDMADMDOMDOECUECEGYEGSLVSVGNQGQERIERESTEEETHETFLKFKFROFOFJIFJFINFIFRAFRGUFGFPYFPFATFTFGABGAGMBGMGEOGEDEUDEGHAGHGIBGIGRCGRGRLGLGRDGDGLPGPGUMGUGTMGTGINGNGNBGWGUYGYHTIHTHMDHMVATVAHNDHNHKGHKHUNHUISLISINDINIDNIDIRNIRIRQIQIRLIEISRILITAITJAMJMJPNJPJORJOKAZKZKENKEKIRKIPRKKPKORKRKWTKWKGZKGLAOLALVALVLBNLBLSOLSLBRLRLBYLYLIELILTULTLUXLUMACMOMDGMGMWIMWMYSMYMDVMVMLIMLMLTMTMHLMHMTQMQMRTMRMUSMUMYTYTMEXMXFSMFMMDAMDMCOMCMNGMNMSRMSMARMAMOZMZMMRMMNAMNANRUNRNPLNPNLDNLNCLNCNZLNZNICNINERNENGANGNIUNUNFKNFMNPMPMKDMKNORNOOMNOMPAKPKPLWPWPSEPSPANPAPNGPGPRYPYPERPEPHLPHPCNPNPOLPLPRTPTPRIPRQATQAREUREROURORUSRURWARWSHNSHKNAKNLCALCSPMPMVCTVCWSMWSSMRSMSTPSTSAUSASENSNSYCSCSLESLSGPSGSVKSKSVNSISLBSBSOMSOZAFZASGSGSESPESLKALKSDNSDSURSRSJMSJSWZSZSWESECHECHSYRSYTWNTWTJKTJTZATZTHATHTLSTLTGOTGTKLTKTONTOTTOTTTUNTNTURTRTKMTMTCATCTUVTVUGAUGUKRUAAREAEGBRGBUSAUSUMIUMURYUYUZBUZVUTVUVENVEVNMVNVGBVGVIRVIWLFWFESHEHYEMYEZMBZMZWEZWALAAXBESBQCUWCWGGYGGIMNIMJEYJEMNEMEBLMBLMAFMFSRBRSSXMSXSSDSSXKKXK'; const m = {}; for (let i = 0; i < s.length; i += 5) m[s.slice(i, i + 3)] = s.slice(i + 3, i + 5); return m; })();
+
+  // ================= 狀態 =================
+  const root = document.documentElement;
+  const state = {
+    lang: root.dataset.lang, theme: root.dataset.theme, tab: 'brief', domains: new Set(['natural', 'security']), minSev: 0,
+    health: null, events: [], items: [], indicators: [], econId: null, econQuery: '', loaded: false,
+  };
+  const L10N = () => STR[state.lang];
+  let n = (v) => L10N().n(v);
+  const $ = (id) => document.getElementById(id);
+  const save = (k, v) => { try { localStorage.setItem('diktyo.' + k, v); } catch (e) { /* 無痕模式等情況下不保存 */ } };
+
+  // ================= 格式化 =================
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeUrl = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null);
+  const link = (text, url) => { const u = safeUrl(url); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text); };
+  const locale = () => (state.lang === 'zh' ? 'zh-Hant-TW' : 'en');
+  let regionNames, currencyNames, rtf, nf0, nfCompact;
+  function makeFormatters() {
+    const loc = locale();
+    try { regionNames = new Intl.DisplayNames([loc], { type: 'region' }); } catch (e) { regionNames = null; }
+    try { currencyNames = new Intl.DisplayNames([loc], { type: 'currency' }); } catch (e) { currencyNames = null; }
+    rtf = new Intl.RelativeTimeFormat(loc, { numeric: 'auto', style: 'short' });
+    nf0 = new Intl.NumberFormat(loc, { maximumFractionDigits: 0 });
+    nfCompact = new Intl.NumberFormat(loc, { notation: 'compact', maximumFractionDigits: 1 });
+  }
+  const fmtInt = (v) => (v == null || !isFinite(v) ? '—' : nf0.format(v));
+  function country(code, fallback) {
+    if (!code) return fallback || '';
+    if (code === 'XM') return state.lang === 'zh' ? '歐元區' : 'Euro area';
+    const a2 = code.length === 3 ? ISO3TO2[code] : code;
+    try { if (a2 && regionNames) { const name = regionNames.of(a2); if (name && name !== a2) return name; } } catch (e) {}
+    return fallback || code;
+  }
+  function ago(iso) {
+    if (!iso) return '—';
+    const s = (new Date(iso).getTime() - Date.now()) / 1000;
+    if (!isFinite(s)) return '—';
+    const a = Math.abs(s);
+    if (a < 60) return rtf.format(Math.round(s), 'second');
+    if (a < 3600) return rtf.format(Math.round(s / 60), 'minute');
+    if (a < 86400 * 1.5) return rtf.format(Math.round(s / 3600), 'hour');
+    if (a < 86400 * 60) return rtf.format(Math.round(s / 86400), 'day');
+    return rtf.format(Math.round(s / (86400 * 30)), 'month');
+  }
+  function fmtValue(v, unit) {
+    if (v == null || !isFinite(v)) return '—';
+    const loc = locale();
+    if (unit === 'people') return nfCompact.format(v);
+    if (unit === 'per EUR') return new Intl.NumberFormat(loc, { maximumSignificantDigits: 5 }).format(v);
+    if (unit === '%' || unit === '% GDP') return new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v) + '%';
+    return new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(v) + (unit ? ' ' + unit : '');
+  }
+  const short = (id) => (SHORT[id] ? SHORT[id][state.lang === 'zh' ? 0 : 1] : id);
+  const tagText = (t) => L10N().tag[t] || t;
+  const kindText = (k) => L10N().kind[k] || k;
+  const sourceMeta = (id) => state.health?.sources.find((s) => s.id === id);
+  const sourceName = (s) => (state.lang === 'zh' ? s.name : s.name_en || s.name);
+
+  // 依來源把結構化欄位組成目前語言的標題；沒有對應的就用原標題
+  function titleOf(r, { brief = false } = {}) {
+    const x = r.extra || {}; const f = L10N().fmt;
+    switch (r.source) {
+      case 'taiwan_mnd': return brief ? f.mndBrief(x) : f.mnd(x);
+      case 'usni_fleet': return x.lead ? f.usni(x) : r.title;
+      case 'ucdp_events': return x.side_a ? f.ucdp(x) : r.title;
+      case 'ripe_routing': return x.country ? f.ripe(x) : r.title;
+      case 'ioda_outages': return x.country ? f.ioda(x) : r.title;
+      default: return r.title;
+    }
+  }
+  function metaOf(r) {
+    const x = r.extra || {}; const f = L10N().fmt; const parts = [];
+    if (r.source === 'ucdp_events' && x.deaths != null) parts.push(f.ucdpMeta(x), L10N().violence[x.violence] || '');
+    else if (r.source === 'ripe_routing' && x.latest != null) parts.push(f.ripeMeta(x));
+    else if (r.source === 'ioda_outages' && x.score != null) parts.push(f.iodaMeta(x));
+    else if (r.source === 'taiwan_mnd' && x.crossings != null) parts.push(f.mndCross(x.crossings));
+    else if (r.source === 'usni_fleet' && !r.kind) parts.push(x.group || '');
+    else if (r.summary && r.source !== 'news_wires') parts.push(r.summary.length > 160 ? r.summary.slice(0, 159) + '…' : r.summary);
+    return parts.filter(Boolean);
+  }
+  const domainOf = (r) => r.domain;
+  const isRing = (r) => r.domain === 'security';
+
+  // ================= 共用元件 =================
+  const sevBadge = (sev, ring) => `<span class="sev${ring ? ' ring' : ''}" style="--c:var(--s${Math.min(4, sev | 0)})">${esc(L10N().sev[Math.min(4, sev | 0)])}</span>`;
+  const h2 = (title, sub) => `<h2>${esc(title)}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}`;
+  const empty = (msg) => `<div class="empty">${esc(msg || L10N().none)}</div>`;
+  const srcLine = (id) => { const s = sourceMeta(id); return s ? `${link(short(id), s.homepage)}<span>${esc(ago(s.fetched_at))}</span>` : esc(short(id)); };
+  function row(r, opts = {}) {
+    const tags = (r.source === 'news_wires' ? [] : r.tags || []).filter((t) => !/^[A-Z]{2}$/.test(t)).map((t) => `<span class="tag">${esc(tagText(t))}</span>`).join('');
+    const meta = [
+      opts.showSource !== false ? `<span>${esc(r.source === 'news_wires' ? (r.tags || [])[0] || short(r.source) : short(r.source))}</span>` : '',
+      r.kind ? `<span>${esc(kindText(r.kind))}</span>` : '',
+      `<span>${esc(ago(r.time))}</span>`,
+      ...metaOf(r).map((m) => `<span>${esc(m)}</span>`),
+    ].join('');
+    const lead = opts.noBadge ? '' : sevBadge(r.severity, r.kind ? isRing(r) : false);
+    const ev = r.lat != null ? ` data-ev="${esc(r.id)}" tabindex="0"` : '';
+    const title = r.lat != null || !safeUrl(r.url) ? esc(titleOf(r, opts)) : link(titleOf(r, opts), r.url);
+    return `<li${ev}>${lead}<div><p class="t">${title}</p><p class="m">${tags}${meta}</p></div></li>`;
+  }
+  const list = (rows, opts = {}) => (rows.length ? `<ul class="list${opts.noBadge ? ' plain' : ''}">${rows.map((r) => row(r, opts)).join('')}</ul>` : empty(opts.emptyMsg));
+  const bySevTime = (a, b) => b.severity - a.severity || new Date(b.time || 0) - new Date(a.time || 0);
+  const byTime = (a, b) => new Date(b.time || 0) - new Date(a.time || 0);
+  const ofSource = (id) => [...state.events, ...state.items].filter((r) => r.source === id);
+  const itemsOf = (id) => state.items.filter((r) => r.source === id);
+
+  // ================= 地圖 =================
+  let map = null, base = null, grid = null, dots = null; const markers = new Map();
+  const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
+  function decodeTopo(topo, name) {
+    const t = topo.transform; const arcs = topo.arcs.map((arc) => {
+      let x = 0, y = 0;
+      return arc.map(([dx, dy]) => { x += dx; y += dy; return t ? [x * t.scale[0] + t.translate[0], y * t.scale[1] + t.translate[1]] : [x, y]; });
+    });
+    // 俄羅斯、斐濟等跨越 180 度經線的多邊形：把經度接續起來，避免畫出橫跨整張地圖的色帶
+    const unwrap = (pts) => { for (let i = 1; i < pts.length; i++) { const d = pts[i][0] - pts[i - 1][0]; if (d > 180) pts[i] = [pts[i][0] - 360, pts[i][1]]; else if (d < -180) pts[i] = [pts[i][0] + 360, pts[i][1]]; } return pts; };
+    const ring = (ids) => { const pts = []; ids.forEach((i, k) => { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i]; pts.push(...(k ? a.slice(1) : a)); }); return unwrap(pts); };
+    const geom = (g) => g.type === 'Polygon' ? { type: 'Polygon', coordinates: g.arcs.map(ring) }
+      : g.type === 'MultiPolygon' ? { type: 'MultiPolygon', coordinates: g.arcs.map((p) => p.map(ring)) } : null;
+    return topo.objects[name].geometries.map((g) => ({ type: 'Feature', properties: g.properties || {}, geometry: geom(g) })).filter((f) => f.geometry);
+  }
+  function initMap() {
+    if (!window.L) { $('map').style.display = 'none'; $('mapnote').style.display = 'grid'; return; }
+    map = L.map('map', { zoomControl: false, minZoom: 1, maxZoom: 8, worldCopyJump: false, maxBounds: [[-80, -220], [86, 220]], maxBoundsViscosity: .8, preferCanvas: true, attributionControl: true })
+      .setView([22, 30], 2);
+    // 窄螢幕上先看到整個世界
+    if (map.getSize().x < 700) map.fitBounds([[-45, -170], [70, 190]]);
+    L.control.zoom({ position: 'topright' }).addTo(map);
+    map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+    map.attributionControl.addAttribution('<a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>');
+    const lines = [];
+    for (let lon = -180; lon <= 180; lon += 30) lines.push([[-80, lon], [85, lon]]);
+    for (let lat = -60; lat <= 60; lat += 30) lines.push([[lat, -200], [lat, 200]]);
+    grid = L.polyline(lines, { interactive: false, weight: 1, color: css('--grid'), opacity: 1 }).addTo(map);
+    dots = L.layerGroup().addTo(map);
+    fetch('/assets/countries-50m.json').then((r) => r.json()).then((topo) => {
+      base = L.geoJSON(decodeTopo(topo, 'countries'), { interactive: false, style: landStyle }).addTo(map);
+      base.bringToBack(); grid.bringToBack();
+    }).catch(() => { /* 沒有國界時地圖仍可用 */ });
+  }
+  const landStyle = () => ({ fillColor: css('--land'), fillOpacity: 1, color: css('--coast'), weight: .7 });
+  function restyleMap() {
+    if (!map) return;
+    if (base) base.setStyle(landStyle());
+    grid.setStyle({ color: css('--grid') });
+    drawMarkers();
+  }
+  const visibleEvents = () => state.events.filter((e) => state.domains.has(e.domain) && e.severity >= state.minSev);
+  function popupHtml(e) {
+    const meta = [kindText(e.kind), ago(e.time), short(e.source), ...metaOf(e)].filter(Boolean).map((m) => `<span>${esc(m)}</span>`).join('');
+    const own = ['taiwan_mnd', 'usni_fleet', 'ucdp_events'].includes(e.source);
+    const desc = !own && e.description ? `<p class="m" style="display:block">${esc(e.description)}</p>` : '';
+    return `${sevBadge(e.severity, isRing(e))}<p class="t" style="margin-top:6px">${esc(titleOf(e))}</p><p class="m">${meta}</p>${desc}`
+      + (safeUrl(e.url) ? `<p class="m" style="margin-top:8px">${link(L10N().source, e.url)}</p>` : '');
+  }
+  function drawMarkers() {
+    if (!map) return;
+    dots.clearLayers(); markers.clear();
+    const ring = css('--marker-ring'); const col = [0, 1, 2, 3, 4].map((i) => css('--s' + i));
+    for (const e of [...visibleEvents()].sort((a, b) => a.severity - b.severity)) {
+      const s = Math.min(4, e.severity | 0); const r = [3.5, 4.5, 6, 7.5, 9.5][s];
+      const opt = isRing(e)
+        ? { radius: r, color: col[s], weight: 3, fill: true, fillColor: col[s], fillOpacity: .08, opacity: s < 2 ? .75 : 1 }
+        : { radius: r, color: ring, weight: 1, fillColor: col[s], fillOpacity: s < 2 ? .6 : .92 };
+      const m = L.circleMarker([e.lat, e.lon], opt).bindPopup(popupHtml(e), { maxWidth: 320 }).bindTooltip(esc(titleOf(e)), { direction: 'top', offset: [0, -6] });
+      m.addTo(dots); markers.set(e.id, m);
+    }
+  }
+  function focusEvent(id) {
+    if (!map) return;
+    const m = markers.get(id);
+    if (!m) { // 被篩選掉的事件：先把它的領域與嚴重度打開
+      const e = state.events.find((x) => x.id === id); if (!e) return;
+      state.domains.add(e.domain); state.minSev = 0; drawControls(); drawMarkers();
+      return focusEvent(id);
+    }
+    map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 5), { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : .6 });
+    m.openPopup();
+  }
+
+  // ================= 地圖控制與圖例 =================
+  function drawControls() {
+    const t = L10N();
+    $('layers').innerHTML = ['natural', 'security'].map((d) => `<button type="button" data-layer="${d}" aria-pressed="${state.domains.has(d)}">${esc(t.dom[d])}</button>`).join('');
+    $('minsev').innerHTML = [0, 2, 3].map((v, i) => `<button type="button" data-min="${v}" aria-pressed="${state.minSev === v}">${esc(t.minsev[i])}</button>`).join('');
+    $('legend').innerHTML = `<div class="row">${[4, 3, 2, 1, 0].map((s) => `<span><i class="sw" style="width:${[7, 9, 12, 15, 19][s]}px;height:${[7, 9, 12, 15, 19][s]}px;background:var(--s${s})"></i>${esc(t.sev[s])}</span>`).join('')}</div>`
+      + `<div class="row"><span><i class="sw" style="width:12px;height:12px;background:var(--s2)"></i>${esc(t.legendShape[0])}</span><span><i class="sw ring" style="width:12px;height:12px;border-color:var(--s2)"></i>${esc(t.legendShape[1])}</span><span>${esc(t.legendSize)}</span></div>`;
+  }
+
+  // ================= 總覽列 =================
+  function segBar(rows) {
+    const counts = [0, 0, 0, 0, 0]; rows.forEach((r) => counts[Math.min(4, r.severity | 0)]++);
+    const total = counts.reduce((a, b) => a + b, 0);
+    if (!total) return '<i class="empty"></i>';
+    const label = counts.map((c, i) => `${L10N().sev[i]} ${c}`).reverse().join(', ');
+    return counts.map((c, i) => [c, i]).reverse().filter(([c]) => c).map(([c, i]) => `<i style="flex:${c};background:var(--s${i})"></i>`).join('') + `<span class="sr">${esc(label)}</span>`;
+  }
+  function gauge(domain, figure, figLabel, rows, top) {
+    const t = L10N();
+    return `<button class="gauge" type="button" data-domain="${domain}" aria-pressed="${state.tab === domain}">
+      <span class="g-name">${esc(t.dom[domain])}</span>
+      <span class="g-fig"><b>${esc(figure)}</b><span>${esc(figLabel)}</span></span>
+      <span class="g-bar" title="${esc(t.sev.join(' / '))}">${segBar(rows)}</span>
+      <span class="g-top">${top ? `${sevBadge(top.severity, isRing(top))} <em>${esc(titleOf(top, { brief: true }))}</em>` : esc(t.none)}</span>
+    </button>`;
+  }
+  function drawOverview() {
+    const t = L10N();
+    if (!state.loaded) { $('overview').innerHTML = ''; return; }
+    const evOf = (d) => state.events.filter((e) => e.domain === d);
+    const nat = evOf('natural'), sec = evOf('security');
+    const severe = (rows) => rows.filter((r) => r.severity >= 3).length;
+    const topOf = (rows) => [...rows].sort(bySevTime)[0];
+    const cyber = state.items.filter((r) => r.domain === 'cyber');
+    const weekAgo = Date.now() - 7 * 86400e3;
+    const kevNew = itemsOf('cisa_kev').filter((r) => new Date(r.time || 0).getTime() >= weekAgo).length;
+    const ind = (src, code) => state.indicators.find((i) => i.source === src && i.country === code);
+    const figs = [[t.eurusd, ind('ecb_fx', 'USD'), 'per EUR'], [t.usRate, ind('bis_policy_rates', 'US'), '%'], [t.euRate, ind('bis_policy_rates', 'XM'), '%']];
+    $('overview').innerHTML = gauge('natural', fmtInt(severe(nat)), t.severeEvents, nat, topOf(nat))
+      + gauge('security', fmtInt(severe(sec)), t.severeEvents, sec, topOf(sec))
+      + gauge('cyber', fmtInt(kevNew), t.newKev, cyber, topOf(cyber))
+      + `<button class="gauge" type="button" data-domain="economy" aria-pressed="${state.tab === 'economy'}">
+          <span class="g-name">${esc(t.dom.economy)}</span>
+          <span class="g-figs">${figs.map(([label, i, unit]) => `<div><span>${esc(label)}${i ? ` <small>${esc(i.period)}</small>` : ''}</span><b>${i ? esc(unit === 'per EUR' ? fmtValue(i.value, unit) : fmtValue(i.value, '%')) : '—'}</b></div>`).join('')}</span>
+        </button>`;
+  }
+
+  // ================= 分頁內容 =================
+  const TABS = ['brief', 'natural', 'security', 'economy', 'cyber', 'news', 'sources'];
+  function drawTabs() {
+    $('tabs').innerHTML = TABS.map((k) => `<button role="tab" type="button" id="tab-${k}" data-tab="${k}" aria-selected="${state.tab === k}" tabindex="${state.tab === k ? 0 : -1}">${esc(L10N().tabs[k])}</button>`).join('');
+    $('panel').setAttribute('aria-labelledby', 'tab-' + state.tab);
+  }
+  const render = {
+    brief() {
+      const t = L10N();
+      // 同一筆資料可能同時是地圖事件與清單項目（國防部、USNI），只留一次
+      const seen = new Set();
+      const pool = [...state.events, ...state.items]
+        .filter((r) => r.severity >= 2 && r.domain !== 'news' && !r.source.startsWith('advisories_') && !(r.source === 'usni_fleet' && r.lat == null))
+        .filter((r) => !seen.has(r.id) && seen.add(r.id))
+        .sort(bySevTime);
+      // 每個來源最多 3 則；同一等級內輪流排列各來源（最近有更新的來源先），避免單一來源佔滿清單
+      const perSource = {}; const capped = [];
+      for (const r of pool) { perSource[r.source] = (perSource[r.source] || 0) + 1; if (perSource[r.source] <= 3) capped.push(r); }
+      const picked = [];
+      for (let sev = 4; sev >= 2; sev--) {
+        const bySrc = new Map();
+        capped.filter((r) => r.severity === sev).forEach((r) => { if (!bySrc.has(r.source)) bySrc.set(r.source, []); bySrc.get(r.source).push(r); });
+        const queues = [...bySrc.values()].sort((x, y) => new Date(y[0].time || 0) - new Date(x[0].time || 0));
+        while (queues.some((q) => q.length)) queues.forEach((q) => { if (q.length) picked.push(q.shift()); });
+      }
+      const shown = picked.slice(0, 40);
+      return h2(t.briefTitle, esc(t.briefSub)) + list(shown, { brief: true })
+        + (picked.length > shown.length ? `<p class="more">${esc(t.showing(shown.length, picked.length))}</p>` : '');
+    },
+    natural() {
+      const t = L10N();
+      const ev = state.events.filter((e) => e.domain === 'natural').sort(bySevTime);
+      return h2(t.natTitle, esc(t.showing(Math.min(150, ev.length), ev.length))) + list(ev.slice(0, 150))
+        + h2(t.natUsWx, srcLine('noaa_nws_alerts')) + list(itemsOf('noaa_nws_alerts').sort(bySevTime).slice(0, 30))
+        + (itemsOf('smithsonian_gvp').length ? h2(t.volcano, srcLine('smithsonian_gvp')) + list(itemsOf('smithsonian_gvp')) : '');
+    },
+    security() {
+      const t = L10N();
+      const mnd = itemsOf('taiwan_mnd').sort(byTime);
+      const mndTable = mnd.length ? `<table><tr>${t.mndCols.map((c, i) => `<th${i ? ' class="num"' : ''}>${esc(c)}</th>`).join('')}</tr>${mnd.map((i) => {
+        const x = i.extra || {};
+        return `<tr><td class="nowrap">${link(x.day || '', i.url)}</td>${[x.aircraft_sorties, x.crossings, x.plan_ships, x.official_ships].map((v) => `<td class="num figure">${v == null ? '—' : esc(v)}</td>`).join('')}</tr>`;
+      }).join('')}</table>` : empty();
+      const fleet = itemsOf('usni_fleet').sort(bySevTime);
+      const fleetTable = fleet.length ? `<table><tr>${t.fleetCols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>${fleet.map((i) => {
+        const x = i.extra || {};
+        return `<tr><td>${link(`${x.name || ''} (${x.hull || ''})`, i.url)}<p class="m">${esc(tagText('kind:' + (x.kind || '')))}${x.group ? `<span>${esc(x.group)}</span>` : ''}</p></td><td>${esc(x.region || '')}</td><td class="nowrap">${esc(tagText('status:' + (x.status || 'unknown')))}</td></tr>`;
+      }).join('')}</table>` : empty();
+      const ucdpMeta = sourceMeta('ucdp_events');
+      const ucdp = state.events.filter((e) => e.source === 'ucdp_events').sort((a, b) => (b.magnitude || 0) - (a.magnitude || 0)).slice(0, 12);
+      const adv = [...itemsOf('advisories_us'), ...itemsOf('advisories_au')].filter((i) => i.severity >= 3).sort(bySevTime);
+      const displaced = state.indicators.filter((i) => i.id === 'unhcr.displaced_from').sort((a, b) => b.value - a.value).slice(0, 12);
+      return h2(t.mnd, srcLine('taiwan_mnd')) + mndTable
+        + h2(t.fleet, srcLine('usni_fleet') + `<span>${esc(t.fleetNote)}</span>`) + fleetTable
+        + h2(t.ucdp, srcLine('ucdp_events')) + (ucdpMeta?.status === 'disabled' ? empty(t.ucdpOff) : list(ucdp))
+        + h2(t.advTitle, esc(t.advSub)) + list(adv.slice(0, 60))
+        + h2(t.ukTitle, srcLine('advisories_uk')) + list(itemsOf('advisories_uk').sort(byTime).slice(0, 12), { noBadge: true })
+        + h2(t.displaced, srcLine('unhcr_displacement')) + (displaced.length ? `<table><tr><th>${esc(t.displacedCols[0])}</th><th class="num">${esc(t.displacedCols[1])}</th><th class="num">${esc(t.displacedCols[2])}</th></tr>${displaced.map((i) =>
+          `<tr><td>${esc(country(i.country, i.country_name))}</td><td class="num figure">${esc(fmtValue(i.value, 'people'))}</td><td class="num">${esc(i.period)}</td></tr>`).join('')}</table>` : empty());
+    },
+    economy() {
+      const t = L10N();
+      const econ = state.indicators.filter((i) => !i.id.startsWith('unhcr.'));
+      if (!econ.length) return empty();
+      const groups = new Map();
+      for (const i of econ) { if (!groups.has(i.source)) groups.set(i.source, new Map()); groups.get(i.source).set(i.id, state.lang === 'zh' ? i.label : i.label_en || i.label); }
+      if (!econ.some((i) => i.id === state.econId)) state.econId = econ[0].id;
+      const q = state.econQuery.trim().toLowerCase();
+      const thisYear = String(new Date().getFullYear());
+      const latest = new Map();
+      for (const r of econ.filter((i) => i.id === state.econId)) {
+        const p = latest.get(r.country);
+        // IMF 同時有今年與明年的預測，優先顯示今年
+        const better = !p || (r.source === 'imf_weo' ? (r.period === thisYear || (p.period !== thisYear && r.period > p.period)) : r.period > p.period);
+        if (better) latest.set(r.country, r);
+      }
+      const named = [...latest.values()].map((r) => ({ ...r, name: r.source === 'ecb_fx' ? `${currencyNames?.of(r.country) || r.country}` : country(r.country, r.country_name) }));
+      const rows = named.filter((r) => !q || r.name.toLowerCase().includes(q) || r.country.toLowerCase().includes(q) || (r.country_name || '').toLowerCase().includes(q)).sort((a, b) => b.value - a.value);
+      const vals = named.map((r) => r.value); const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), span = hi - lo || 1, zero = (-lo / span) * 100;
+      const unit = rows[0]?.unit || named[0]?.unit || '';
+      const opts = [...groups.entries()].map(([src, ids]) => `<optgroup label="${esc(short(src))}">${[...ids.entries()].map(([id, label]) =>
+        `<option value="${esc(id)}"${id === state.econId ? ' selected' : ''}>${esc(label)}</option>`).join('')}</optgroup>`).join('');
+      const src = named[0]?.source;
+      return `<div class="controls"><select id="econsel" aria-label="${esc(t.econPick)}">${opts}</select><input id="econq" type="search" placeholder="${esc(t.econFilter)}" aria-label="${esc(t.econFilter)}" value="${esc(state.econQuery)}"></div>`
+        + `<p class="sub">${src ? srcLine(src) : ''}<span>${esc(t.econCount(rows.length))}</span><span>${esc(t.units[unit] || unit)}</span></p>`
+        + `<table class="rank"><tr><th>${esc(t.econCols[0])}</th><th class="num">${esc(t.econCols[1])}</th><th style="width:28%"></th><th class="num">${esc(t.econCols[2])}</th></tr>${rows.slice(0, 250).map((r) => {
+          const w = (Math.abs(r.value) / span) * 100; const left = r.value >= 0 ? zero : zero - w;
+          return `<tr><td class="who">${esc(r.name)}<small>${esc(r.country)}</small></td><td class="num figure">${esc(fmtValue(r.value, r.unit))}</td>`
+            + `<td><div class="bar"><b style="left:${zero}%"></b><i class="${r.value < 0 ? 'neg' : ''}" style="left:${left}%;width:${Math.max(.5, w)}%"></i></div></td><td class="num">${esc(r.period)}</td></tr>`;
+        }).join('')}</table>`;
+    },
+    cyber() {
+      const t = L10N();
+      const ripe = itemsOf('ripe_routing').sort(bySevTime);
+      return h2(t.kev, srcLine('cisa_kev')) + list(itemsOf('cisa_kev').sort(byTime).slice(0, 25))
+        + h2(t.nvd, srcLine('nist_nvd')) + list(itemsOf('nist_nvd').sort(byTime).slice(0, 25))
+        + h2(t.ripe, srcLine('ripe_routing')) + (ripe.length ? list(ripe) : empty(sourceMeta('ripe_routing')?.fetched_at ? t.ripeNone : t.none))
+        + h2(t.ioda, srcLine('ioda_outages')) + list(itemsOf('ioda_outages').sort(bySevTime).slice(0, 20));
+    },
+    news() {
+      const t = L10N();
+      return h2(t.newsTitle, esc(t.newsSub)) + list(itemsOf('news_wires').sort(byTime).slice(0, 90), { noBadge: true });
+    },
+    sources() {
+      const t = L10N(); const h = state.health;
+      if (!h) return empty();
+      const order = ['natural', 'security', 'economy', 'cyber', 'news'];
+      return h2(t.srcTitle, esc(t.health(h.ok_sources, h.total_sources))) + order.map((d) => {
+        const rows = h.sources.filter((s) => s.domain === d);
+        if (!rows.length) return '';
+        return `<h2>${esc(t.dom[d])}</h2><table><tr>${t.srcCols.map((c, i) => `<th${i === 2 ? ' class="num"' : ''}>${esc(c)}</th>`).join('')}</tr>${rows.map((s) =>
+          `<tr><td>${link(sourceName(s), s.homepage)}<p class="m"><span>${esc(s.provider)}</span><span>${esc(t.cls[s.class] || s.class)}</span></p>`
+          + (s.status === 'disabled' && s.requires_env ? `<p class="m">${esc(t.keyMissing(s.requires_env))}</p>` : s.error ? `<p class="err">${esc(s.error)}</p>` : '')
+          + `</td><td><span class="st st-${esc(s.status)}">${esc(t.status[s.status] || s.status)}</span></td><td class="num">${fmtInt(s.records)}</td><td class="nowrap muted">${esc(ago(s.fetched_at))}</td></tr>`).join('')}</table>`;
+      }).join('') + `<p class="colophon">${t.colophon}</p>`;
+    },
+  };
+
+  // ================= 繪製 =================
+  function drawChrome() {
+    const t = L10N();
+    document.title = `ΔΙΚΤΥΟ｜${t.subtitle}`;
+    document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t[el.dataset.i18n]; });
+    $('lang').setAttribute('aria-label', t.language);
+    $('lang').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang)));
+    $('theme').setAttribute('aria-label', t.theme); $('theme').title = t.theme;
+    $('mapnote').textContent = t.mapFail;
+    const h = state.health; const dot = $('health').querySelector('i'); const label = $('health').querySelector('span');
+    if (h) {
+      dot.style.background = h.status === 'ok' ? 'var(--ok)' : h.status === 'down' ? 'var(--bad)' : 'var(--warn)';
+      label.textContent = t.health(h.ok_sources, h.total_sources);
+    } else if (state.loaded) { dot.style.background = 'var(--bad)'; label.textContent = t.healthDown; }
+  }
+  function drawPanel() {
+    const panel = $('panel'); const keep = document.activeElement?.id === 'econq';
+    panel.innerHTML = render[state.tab]();
+    if (keep) { const el = $('econq'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+  }
+  function drawAll() { n = (v) => L10N().n(v); makeFormatters(); drawChrome(); drawControls(); drawOverview(); drawTabs(); drawPanel(); drawMarkers(); }
+
+  // ================= 互動 =================
+  function setTab(tab, focus) {
+    state.tab = tab; drawTabs(); drawOverview(); $('panel').scrollTop = 0; drawPanel();
+    if (focus) $('tab-' + tab).focus();
+  }
+  $('tabs').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+  $('tabs').addEventListener('keydown', (ev) => {
+    const i = TABS.indexOf(state.tab);
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[ev.key];
+    if (next == null) return;
+    ev.preventDefault(); setTab(TABS[(next + TABS.length) % TABS.length], true);
+  });
+  $('overview').addEventListener('click', (ev) => {
+    const g = ev.target.closest('[data-domain]'); if (!g) return;
+    const d = g.dataset.domain;
+    if (d === 'natural' || d === 'security') { state.domains = new Set([d]); drawControls(); drawMarkers(); }
+    setTab(d);
+  });
+  $('layers').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-layer]'); if (!b) return;
+    const d = b.dataset.layer; state.domains.has(d) ? state.domains.delete(d) : state.domains.add(d);
+    drawControls(); drawMarkers();
+  });
+  $('minsev').addEventListener('click', (ev) => { const b = ev.target.closest('[data-min]'); if (!b) return; state.minSev = Number(b.dataset.min); drawControls(); drawMarkers(); });
+  $('panel').addEventListener('click', (ev) => { if (ev.target.closest('a')) return; const li = ev.target.closest('li[data-ev]'); if (li) focusEvent(li.dataset.ev); });
+  $('panel').addEventListener('keydown', (ev) => { if (ev.key !== 'Enter') return; const li = ev.target.closest('li[data-ev]'); if (li) focusEvent(li.dataset.ev); });
+  $('panel').addEventListener('change', (ev) => { if (ev.target.id === 'econsel') { state.econId = ev.target.value; drawPanel(); } });
+  $('panel').addEventListener('input', (ev) => { if (ev.target.id === 'econq') { state.econQuery = ev.target.value; drawPanel(); } });
+  $('health').addEventListener('click', () => setTab('sources'));
+  $('lang').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-lang]'); if (!b || b.dataset.lang === state.lang) return;
+    state.lang = b.dataset.lang; root.dataset.lang = state.lang; root.lang = state.lang === 'zh' ? 'zh-Hant' : 'en'; save('lang', state.lang);
+    drawAll();
+  });
+  $('theme').addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark'; root.dataset.theme = state.theme; save('theme', state.theme);
+    restyleMap();
+  });
+
+  // ================= 資料 =================
+  const getJson = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
+  async function refresh() {
+    try {
+      const [h, ev, it, ind] = await Promise.all([getJson('/api/health'), getJson('/api/events?limit=5000'), getJson('/api/items?limit=5000'), getJson('/api/indicators')]);
+      state.health = h; state.events = ev.events; state.items = it.items; state.indicators = ind.indicators;
+    } catch (e) {
+      state.health = null;
+    }
+    state.loaded = true;
+    // 使用者正在輸入時不重畫右側面板，避免打斷
+    const typing = document.activeElement?.id === 'econq';
+    makeFormatters(); drawChrome(); drawOverview(); drawMarkers(); if (!typing) drawPanel();
+  }
+  makeFormatters(); initMap(); drawAll(); refresh(); setInterval(refresh, 60000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{"type":"FeatureCollection","features":[
+ {"type":"Feature","bbox":[0,0,0,0],"geometry":{"type":"Point","coordinates":[95.9,21.9]},
+  "properties":{"eventtype":"EQ","eventid":1500001,"episodeid":1,"name":"Earthquake in Myanmar","description":"Earthquake in Myanmar","alertlevel":"Red","iscurrent":"true","country":"Myanmar","fromdate":"2026-12-14T03:21:00","todate":"2026-12-14T03:21:00",
+   "url":{"geometry":"https://www.gdacs.org/g","report":"https://www.gdacs.org/report.aspx?eventid=1500001&eventtype=EQ","details":"https://www.gdacs.org/d"},
+   "severitydata":{"severity":7.2,"severitytext":"Magnitude 7.2M, Depth:10km","severityunit":"M"}}},
+ {"type":"Feature","geometry":{"type":"Point","coordinates":[30.1,-2.0]},
+  "properties":{"eventtype":"FL","eventid":"1103000","name":"Flood in Rwanda","description":"Flood in Rwanda","alertlevel":"Orange","iscurrent":"true","country":"Rwanda","fromdate":"2026-12-10T00:00:00",
+   "url":{"report":"https://www.gdacs.org/report.aspx?eventid=1103000&eventtype=FL"},"severitydata":{"severity":0,"severitytext":"","severityunit":""}}},
+ {"type":"Feature","geometry":{"type":"Point","coordinates":[1,1]},
+  "properties":{"eventtype":"EQ","eventid":1500002,"name":"Small quake","alertlevel":"Green","fromdate":"2026-12-15T00:00:00"}},
+ {"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]]},
+  "properties":{"eventtype":"FL","eventid":1103001,"name":"Flood polygon","alertlevel":"Red"}}
+]}

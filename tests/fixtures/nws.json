@@ -1,0 +1,8 @@
+{"type":"FeatureCollection","features":[
+ {"id":"https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.aaa","type":"Feature",
+  "geometry":{"type":"Polygon","coordinates":[[[-98.0,35.0],[-97.0,35.0],[-97.0,36.0],[-98.0,36.0]]]},
+  "properties":{"id":"urn:oid:2.49.0.1.840.0.aaa","areaDesc":"Oklahoma, OK","sent":"2026-12-16T18:00:00-06:00","effective":"2026-12-16T18:00:00-06:00","expires":"2026-12-16T19:00:00-06:00",
+   "status":"Actual","messageType":"Alert","severity":"Extreme","certainty":"Observed","urgency":"Immediate","event":"Tornado Warning","senderName":"NWS Norman OK","headline":"Tornado Warning issued December 16 at 6:00PM CST"}},
+ {"id":"https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.bbb","type":"Feature","geometry":null,
+  "properties":{"id":"urn:oid:2.49.0.1.840.0.bbb","areaDesc":"Northern Lake; Southern Lake","sent":"2026-12-16T10:00:00-06:00","severity":"Severe","certainty":"Likely","urgency":"Expected","event":"Winter Storm Warning","senderName":"NWS Duluth MN","headline":"Winter Storm Warning in effect"}}
+]}

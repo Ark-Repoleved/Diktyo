@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","metadata":{"generated":1797500000000,"count":3},
+ "features":[
+  {"type":"Feature","id":"us7000abcd","properties":{"mag":6.4,"place":"20 km S of Hualien City, Taiwan","time":1797490000000,"url":"https://earthquake.usgs.gov/earthquakes/eventpage/us7000abcd","alert":"yellow","tsunami":0,"felt":120,"title":"M 6.4 - 20 km S of Hualien City, Taiwan"},"geometry":{"type":"Point","coordinates":[121.6,23.9,15.5]}},
+  {"type":"Feature","id":"us7000abce","properties":{"mag":4.7,"place":"South of the Fiji Islands","time":1797400000000,"url":"https://earthquake.usgs.gov/earthquakes/eventpage/us7000abce","alert":null,"tsunami":0,"felt":null},"geometry":{"type":"Point","coordinates":[-178.2,-24.1,550.0]}},
+  {"type":"Feature","id":"bad","properties":{"mag":5.0,"place":"x","time":1},"geometry":{"type":"Point","coordinates":[null,null,1]}}
+ ]}

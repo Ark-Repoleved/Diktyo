@@ -1,0 +1,132 @@
+# 建置 Linux x64／arm64（musl 靜態執行檔）與 Windows x64，推送 v* 標籤時另外發布 GitHub Release。
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    # Windows 執行器也用 Git Bash，三個平台共用同一套指令
+    shell: bash
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - run: cargo clippy --locked --release -- -D clippy::correctness
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - platform: linux-arm64
+            # GitHub 提供的原生 ARM 執行器，不需要交叉編譯
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+          - platform: windows-x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            # 靜態連結 C 執行階段，使用者不必另外安裝 Visual C++ 可轉散發套件
+            rustflags: -C target-feature=+crt-static
+    runs-on: ${{ matrix.runner }}
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: 安裝 musl 工具鏈
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+      - name: 編譯
+        run: cargo build --locked --release --target ${{ matrix.target }}
+      - name: 確認執行檔能啟動
+        run: |
+          BIN=$(sed -n 's/^name = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          EXT=""
+          [[ "$RUNNER_OS" == "Windows" ]] && EXT=".exe"
+          EXE="target/${{ matrix.target }}/release/$BIN$EXT"
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            file "$EXE"
+            file "$EXE" | grep -qE "statically linked|static-pie linked"
+          fi
+          "$EXE" --help > /dev/null
+          {
+            echo "BIN=$BIN"
+            echo "EXE=$EXE"
+          } >> "$GITHUB_ENV"
+      - name: 打包
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          [[ "$GITHUB_REF_TYPE" == "tag" ]] || VERSION=${GITHUB_SHA::7}
+          NAME="$BIN-$VERSION-${{ matrix.platform }}"
+          mkdir -p "dist/$NAME"
+          cp "$EXE" README.md README.zh-TW.md LICENSE NOTICE.md "dist/$NAME/"
+          cd dist
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            ARCHIVE="$NAME.zip"
+            7z a -tzip -bso0 "$ARCHIVE" "$NAME"
+          else
+            ARCHIVE="$NAME.tar.gz"
+            tar -czf "$ARCHIVE" "$NAME"
+          fi
+          sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          echo "ASSET=$NAME" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ASSET }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: 建立 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes

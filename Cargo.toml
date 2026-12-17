@@ -1,0 +1,28 @@
+[package]
+name = "diktyo"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "ΔΙΚΤΥΟ：以官方與大型穩定來源為主的情勢儀表板（Based on World Monitor）"
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+axum = "0.8"
+chrono = { version = "0.4", features = ["serde"] }
+csv = "1"
+futures = "0.3"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "json"] }
+roxmltree = "0.20"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signal", "fs", "sync"] }
+tower-http = { version = "0.6", features = ["compression-gzip"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

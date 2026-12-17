@@ -1,0 +1,15 @@
+{"title":"EONET Events","events":[
+ {"id":"EONET_1","title":"Wildfire A","description":null,"link":"https://eonet.gsfc.nasa.gov/api/v3/events/EONET_1","closed":null,
+  "categories":[{"id":"wildfires","title":"Wildfires"}],"sources":[{"id":"IRWIN","url":"https://irwin.doi.gov/x"}],
+  "geometry":[{"magnitudeValue":1200.0,"magnitudeUnit":"acres","date":"2026-12-15T12:00:00Z","type":"Point","coordinates":[-120.1,38.2]}]},
+ {"id":"EONET_2","title":"Typhoon Test","description":"","closed":null,
+  "categories":[{"id":"severeStorms","title":"Severe Storms"}],"sources":[{"id":"JTWC","url":"https://www.metoc.navy.mil/jtwc/"}],
+  "geometry":[{"magnitudeValue":55.0,"magnitudeUnit":"kts","date":"2026-12-15T00:00:00Z","type":"Point","coordinates":[130.0,17.0]},
+              {"magnitudeValue":90.0,"magnitudeUnit":"kts","date":"2026-12-16T00:00:00Z","type":"Point","coordinates":[128.0,18.5]}]},
+ {"id":"EONET_3","title":"Old wildfire","closed":null,"categories":[{"id":"wildfires","title":"Wildfires"}],"sources":[],
+  "geometry":[{"date":"2026-11-20T00:00:00Z","type":"Point","coordinates":[10.0,10.0]}]},
+ {"id":"EONET_4","title":"Quake","closed":null,"categories":[{"id":"earthquakes","title":"Earthquakes"}],"sources":[],
+  "geometry":[{"date":"2026-12-16T00:00:00Z","type":"Point","coordinates":[10.0,10.0]}]},
+ {"id":"EONET_5","title":"Iceberg polygon","closed":null,"categories":[{"id":"seaLakeIce","title":"Sea and Lake Ice"}],"sources":[],
+  "geometry":[{"date":"2026-12-16T00:00:00Z","type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]]}]}
+]}
