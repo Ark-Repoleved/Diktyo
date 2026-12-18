@@ -23,12 +23,17 @@ The original project has about 2 million lines of TypeScript and 1,430 source ho
   spread across severity levels, and the single most important item. The economy cell shows EUR/USD and the
   US and euro area policy rates. Clicking a cell switches the map layer and the side panel to that topic.
 - **Map**: drawn from embedded Natural Earth borders, so no tile server is needed. Solid dots are natural
-  hazards and rings are security events; colour and size both show severity. The interface itself uses no
+  hazards, rings are security events and squares are internet outages and routing drops (IODA, RIPE NCC),
+  placed at the centre of the country; colour and size both show severity. Countries at US travel advisory
+  level 3 or 4 are shaded. The interface itself uses no
   colour, so colour on screen always means data.
 - **Live cues, each tied to data**: the shaded area is where it is night right now, with the day/night line
   recomputed every minute; events from the past 6 hours send out a ripple; items that arrive while the page
   is open are tagged "New" for 15 minutes; the header shows UTC, local time and seconds since the last sync.
-- **Filters on the map**: layers, minimum severity and time range (24 hours, 7 days, 30 days, all). The time
+- **Country view**: click a country to see, in the side panel, its US and UK travel advisories, hazard and
+  security events inside its borders, internet outages, economic and humanitarian indicators, and headlines
+  that name it. Headlines are matched on English country names, so some may be missed or mismatched.
+- **Filters on the map**: layers (hazards, security, internet, advisories), minimum severity and time range (24 hours, 7 days, 30 days, all). The time
   range also applies to the overview counts and the lists.
 - **Selecting an event**: click a dot or a list row to open its details with coordinates and UTC time; a
   bracket marks the selected dot. The cursor's coordinates show in the map corner.

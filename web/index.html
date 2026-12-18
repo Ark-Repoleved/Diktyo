@@ -97,6 +97,8 @@
   .g-bar { grid-area: bar; display: flex; gap: 2px; height: 4px; margin-top: 8px; }
   .g-bar i { display: block; height: 100%; border-radius: 1px; min-width: 5px; }
   .g-bar .empty { flex: 1; background: var(--rule); }
+  .segbar { display: flex; gap: 2px; height: 4px; margin: 2px 0 6px; }
+  .segbar i { display: block; height: 100%; border-radius: 1px; min-width: 5px; }
   .gauge.econ { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "figs"; align-content: center; row-gap: 8px; }
   .g-figs { grid-area: figs; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .g-figs div { min-width: 0; display: grid; gap: 4px; border-left: 1px solid var(--rule-strong); padding-left: 10px; }
@@ -124,6 +126,18 @@
   .sw { display: inline-block; border-radius: 50%; border: 1px solid var(--marker-ring); flex: none; }
   .sw.ring { background: none !important; border-width: 2.5px; }
   .sw.ping { background: none !important; border: 1.5px solid var(--muted); box-shadow: 0 0 0 3px var(--panel), 0 0 0 4px var(--faint); margin: 0 4px; }
+  .sw.sq { border-radius: 1px; }
+  .sw.adv { border-radius: 2px; border: 0; }
+  .mk-sq { background: none; border: 0; }
+  .mk-sq i { display: block; width: 100%; height: 100%; box-sizing: border-box; background: var(--c); border: 1px solid var(--marker-ring); border-radius: 1px; }
+  .c-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 14px 0 6px; }
+  .c-head h2 { font: 700 26px/1.1 var(--display); margin: 0; letter-spacing: .01em; }
+  .c-head h2 small { font: 400 13px var(--sans); color: var(--muted); margin-left: 8px; letter-spacing: 0; }
+  .c-close { border: 1px solid var(--rule-strong); background: var(--panel); color: var(--muted); border-radius: 6px; padding: 3px 10px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+  .c-close:hover { color: var(--ink); }
+  .adv { display: grid; grid-template-columns: 66px minmax(0, 1fr); column-gap: 10px; row-gap: 6px; align-items: start; font-size: 14px; margin: 4px 0 2px; }
+  .adv p { margin: 0; }
+  .adv .m { color: var(--muted); font-size: 13px; }
   .sw.night { border-radius: 2px; background: var(--night) !important; border: 0; border-top: 1px solid var(--term); }
   .coords { position: absolute; z-index: 500; right: 8px; bottom: 26px; font: 12px/1 var(--mono); color: var(--muted); background: var(--panel); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 5px 7px; display: none; pointer-events: none; }
 
@@ -187,6 +201,9 @@
 
   /* 地圖 */
   .leaflet-container { background: var(--void); font: inherit; }
+  /* Leaflet 在滑鼠點擊時會自己把焦點給地圖，Chrome 會把它當成鍵盤焦點畫外框；只在用鍵盤操作時顯示 */
+  .leaflet-container:focus, .leaflet-container:focus-visible { outline: none; }
+  .kbd .leaflet-container:focus { outline: 2px solid var(--signal); outline-offset: -2px; }
   .leaflet-bar a, .leaflet-bar a:hover { background: var(--panel); color: var(--ink); border-color: var(--rule); }
   .leaflet-bar { border: 1px solid var(--rule-strong) !important; box-shadow: none !important; border-radius: 6px !important; overflow: hidden; }
   .leaflet-control-attribution { background: color-mix(in srgb, var(--panel) 80%, transparent) !important; color: var(--faint) !important; font-size: 11px; }
@@ -294,8 +311,19 @@
       eurusd: 'EUR/USD', usRate: '美國利率', euRate: '歐元區利率',
       none: '目前沒有資料', noneWindow: '這個時間範圍內沒有事件',
       minsev: ['全部等級', '警戒以上', '嚴重以上'], windows: ['24 小時', '7 天', '30 天', '全部時間'], windowLabel: '時間範圍', sevLabel: '最低等級', layerLabel: '圖層',
-      legendShape: ['實心：天災', '空心：安全'], legendPulse: '擴散圈：6 小時內', legendNight: '陰影：此刻為夜間', legend: '圖例', legendShow: '展開圖例', legendHide: '收合圖例',
+      legendShape: ['實心：天災', '空心：安全', '方形：網路中斷'], legendAdv: '色塊：美國旅遊警示第 3、4 級', legendClick: '點國家可查看該國狀況',
+      layerNames: { natural: '天災', security: '安全', cyber: '網路', advisory: '旅遊警示' }, legendPulse: '擴散圈：6 小時內', legendNight: '陰影：此刻為夜間', legend: '圖例', legendShow: '展開圖例', legendHide: '收合圖例',
       newTag: '新',
+      ctry: {
+        close: '關閉', closeLabel: '關閉國家頁，回到分頁',
+        usLevels: ['', '採取一般預防措施', '提高警覺', '重新考慮前往', '請勿前往'], usAdv: (lv) => `美國國務院：第 ${lv} 級`, ukAdv: '英國外交部旅遊建議', ukUpdated: (a) => `${a}更新`,
+        advNone: '美國與英國目前都沒有這個國家的旅遊警示資料。', adv: '旅遊警示',
+        events: '國界內的天災與安全事件', eventsSub: (n, w) => `${n} 件${w ? '，依目前的時間範圍' : ''}；落在海上的事件不計入`,
+        cyber: '網路連線', mnd: '共軍臺海周邊動態',
+        ind: '經濟與人道指標', indCols: ['指標', '數值', '期間'], fx: (c) => `歐元兌${c}`,
+        news: '標題提到這個國家的新聞', newsSub: '依英文國名比對新聞標題，可能有遺漏或誤判。',
+        noCode: '這個地區沒有對應的國家代碼，無法比對資料。', nothing: '目前沒有這個國家的資料。',
+      },
       briefTitle: '各來源的重大項目', briefSub: '警戒以上，依嚴重度排序；同一等級內輪流列出各來源，每個來源最多 3 則。',
       showing: (a, b) => `顯示 ${a} 則，共 ${b} 則`,
       natTitle: '天災事件', natUsWx: '美國氣象警報（無座標）', volcano: '火山週報（無座標）',
@@ -347,8 +375,19 @@
       eurusd: 'EUR/USD', usRate: 'US rate', euRate: 'Euro area rate',
       none: 'No data yet', noneWindow: 'No events in this time range',
       minsev: ['All levels', 'Elevated+', 'Severe+'], windows: ['24h', '7d', '30d', 'All time'], windowLabel: 'Time range', sevLabel: 'Minimum level', layerLabel: 'Layers',
-      legendShape: ['Solid: hazard', 'Ring: security'], legendPulse: 'Ripple: past 6 hours', legendNight: 'Shaded: night right now', legend: 'Legend', legendShow: 'Show legend', legendHide: 'Hide legend',
+      legendShape: ['Solid: hazard', 'Ring: security', 'Square: internet outage'], legendAdv: 'Shaded: US travel advisory level 3 or 4', legendClick: 'Click a country for its overview',
+      layerNames: { natural: 'Hazards', security: 'Security', cyber: 'Internet', advisory: 'Advisories' }, legendPulse: 'Ripple: past 6 hours', legendNight: 'Shaded: night right now', legend: 'Legend', legendShow: 'Show legend', legendHide: 'Hide legend',
       newTag: 'New',
+      ctry: {
+        close: 'Close', closeLabel: 'Close the country view and return to the tabs',
+        usLevels: ['', 'Exercise normal precautions', 'Exercise increased caution', 'Reconsider travel', 'Do not travel'], usAdv: (lv) => `US State Department: level ${lv}`, ukAdv: 'UK FCDO travel advice', ukUpdated: (a) => `updated ${a}`,
+        advNone: 'Neither the US nor the UK has advisory data for this country right now.', adv: 'Travel advisories',
+        events: 'Hazards and security events within its borders', eventsSub: (n, w) => `${n} events${w ? ' in the current time range' : ''}; events at sea are not counted`,
+        cyber: 'Internet connectivity', mnd: 'PLA activity around Taiwan',
+        ind: 'Economic and humanitarian indicators', indCols: ['Indicator', 'Value', 'Period'], fx: (c) => `EUR to ${c}`,
+        news: 'Headlines that name this country', newsSub: 'Matched on the English country name, so some may be missed or mismatched.',
+        noCode: 'This area has no country code, so no data can be matched to it.', nothing: 'No data for this country right now.',
+      },
       briefTitle: 'What matters across sources', briefSub: 'Elevated and above, by severity; sources take turns within each level, up to 3 each.',
       showing: (a, b) => `Showing ${a} of ${b}`,
       natTitle: 'Hazard events', natUsWx: 'US weather alerts without coordinates', volcano: 'Volcano reports without coordinates',
@@ -401,15 +440,38 @@
     bis_policy_rates: ['國際清算銀行', 'BIS'], ember_electricity: ['Ember', 'Ember'], cisa_kev: ['CISA', 'CISA'], nist_nvd: ['NIST NVD', 'NIST NVD'],
     ioda_outages: ['IODA', 'IODA'], ripe_routing: ['RIPE NCC', 'RIPE NCC'], news_wires: ['通訊社', 'Wires'],
   };
+  // ISO 3166 數字代碼 → ISO3：國界資料（world-atlas）以數字代碼標示國家
+  const NUM3 = (() => { const s = '004AFG008ALB012DZA016ASM020AND024AGO660AIA010ATA028ATG032ARG051ARM533ABW036AUS040AUT031AZE044BHS048BHR050BGD052BRB112BLR056BEL084BLZ204BEN060BMU064BTN068BOL070BIH072BWA074BVT076BRA086IOT096BRN100BGR854BFA108BDI116KHM120CMR124CAN132CPV136CYM140CAF148TCD152CHL156CHN162CXR166CCK170COL174COM178COG180COD184COK188CRI384CIV191HRV192CUB196CYP203CZE208DNK262DJI212DMA214DOM218ECU818EGY222SLV226GNQ232ERI233EST231ETH238FLK234FRO242FJI246FIN250FRA254GUF258PYF260ATF266GAB270GMB268GEO276DEU288GHA292GIB300GRC304GRL308GRD312GLP316GUM320GTM324GIN624GNB328GUY332HTI334HMD336VAT340HND344HKG348HUN352ISL356IND360IDN364IRN368IRQ372IRL376ISR380ITA388JAM392JPN400JOR398KAZ404KEN296KIR408PRK410KOR414KWT417KGZ418LAO428LVA422LBN426LSO430LBR434LBY438LIE440LTU442LUX446MAC450MDG454MWI458MYS462MDV466MLI470MLT584MHL474MTQ478MRT480MUS175MYT484MEX583FSM498MDA492MCO496MNG500MSR504MAR508MOZ104MMR516NAM520NRU524NPL528NLD540NCL554NZL558NIC562NER566NGA570NIU574NFK580MNP807MKD578NOR512OMN586PAK585PLW275PSE591PAN598PNG600PRY604PER608PHL612PCN616POL620PRT630PRI634QAT638REU642ROU643RUS646RWA654SHN659KNA662LCA666SPM670VCT882WSM674SMR678STP682SAU686SEN690SYC694SLE702SGP703SVK705SVN090SLB706SOM710ZAF239SGS724ESP144LKA729SDN740SUR744SJM748SWZ752SWE756CHE760SYR158TWN762TJK834TZA764THA626TLS768TGO772TKL776TON780TTO788TUN792TUR795TKM796TCA798TUV800UGA804UKR784ARE826GBR840USA581UMI858URY860UZB548VUT862VEN704VNM092VGB850VIR876WLF732ESH887YEM894ZMB716ZWE248ALA535BES531CUW831GGY833IMN832JEY499MNE652BLM663MAF688SRB534SXM728SSD983XKK'; const m = {}; for (let i = 0; i < s.length; i += 6) m[s.slice(i, i + 3)] = s.slice(i + 3, i + 6); return m; })();
+  // 國界資料裡沒有數字代碼、但有 ISO 代碼可用的地區
+  const NAME3 = { Kosovo: 'XKX' };
+  // 歐元區成員：BIS 只提供歐元區（XM）的政策利率
+  const EURO = new Set(['AUT', 'BEL', 'BGR', 'HRV', 'CYP', 'EST', 'FIN', 'FRA', 'DEU', 'GRC', 'IRL', 'ITA', 'LVA', 'LTU', 'LUX', 'MLT', 'NLD', 'PRT', 'SVK', 'SVN', 'ESP']);
+  // ECB 參考匯率以貨幣代碼標示
+  const CCY = { USA: 'USD', JPN: 'JPY', GBR: 'GBP', CHE: 'CHF', CHN: 'CNY', AUS: 'AUD', CAN: 'CAD', KOR: 'KRW', IND: 'INR', BRA: 'BRL', MEX: 'MXN', ZAF: 'ZAR', TUR: 'TRY', SWE: 'SEK', NOR: 'NOK', DNK: 'DKK', POL: 'PLN', CZE: 'CZK', HUN: 'HUF', ROU: 'RON', ISL: 'ISK', IDN: 'IDR', MYS: 'MYR', PHL: 'PHP', SGP: 'SGD', THA: 'THB', NZL: 'NZD', HKG: 'HKD', ISR: 'ILS' };
+  // 旅遊警示與新聞用的英文國名別名（Intl 的英文國名以外的常見寫法）
+  const ALIAS = {
+    'burma': 'MMR', 'myanmar': 'MMR', 'democratic republic of the congo': 'COD', 'congo democratic republic of the': 'COD', 'drc': 'COD', 'dr congo': 'COD',
+    'republic of the congo': 'COG', 'congo republic of the': 'COG', 'cote d ivoire': 'CIV', 'ivory coast': 'CIV', 'north korea': 'PRK', 'south korea': 'KOR',
+    'russia': 'RUS', 'turkey': 'TUR', 'turkiye': 'TUR', 'mainland china': 'CHN', 'china': 'CHN', 'taiwan': 'TWN', 'macau': 'MAC', 'hong kong': 'HKG', 'laos': 'LAO', 'syria': 'SYR',
+    'iran': 'IRN', 'venezuela': 'VEN', 'bolivia': 'BOL', 'tanzania': 'TZA', 'vietnam': 'VNM', 'moldova': 'MDA', 'kosovo': 'XKX', 'czech republic': 'CZE', 'czechia': 'CZE',
+    'eswatini': 'SWZ', 'swaziland': 'SWZ', 'timor leste': 'TLS', 'east timor': 'TLS', 'cabo verde': 'CPV', 'cape verde': 'CPV', 'micronesia': 'FSM', 'vatican city': 'VAT', 'holy see': 'VAT',
+    'gambia': 'GMB', 'bahamas': 'BHS', 'palestinian territories': 'PSE', 'occupied palestinian territories': 'PSE', 'west bank and gaza': 'PSE', 'gaza': 'PSE',
+    'israel the west bank and gaza': 'ISR', 'united states': 'USA', 'usa': 'USA', 'uk': 'GBR', 'britain': 'GBR', 'united kingdom': 'GBR', 'uae': 'ARE', 'united arab emirates': 'ARE',
+    'north macedonia': 'MKD', 'bosnia and herzegovina': 'BIH', 'bosnia': 'BIH', 'central african republic': 'CAF', 'south sudan': 'SSD', 'saint kitts and nevis': 'KNA',
+    'saint vincent and the grenadines': 'VCT', 'saint lucia': 'LCA', 'sao tome and principe': 'STP', 'brunei': 'BRN', 'curacao': 'CUW', 'reunion': 'REU',
+  };
   const ISO3TO2 = (() => { const s = 'AFGAFALBALDZADZASMASANDADAGOAOAIAAIATAAQATGAGARGARARMAMABWAWAUSAUAUTATAZEAZBHSBSBHRBHBGDBDBRBBBBLRBYBELBEBLZBZBENBJBMUBMBTNBTBOLBOBIHBABWABWBVTBVBRABRIOTIOBRNBNBGRBGBFABFBDIBIKHMKHCMRCMCANCACPVCVCYMKYCAFCFTCDTDCHLCLCHNCNCXRCXCCKCCCOLCOCOMKMCOGCGCODCDCOKCKCRICRCIVCIHRVHRCUBCUCYPCYCZECZDNKDKDJIDJDMADMDOMDOECUECEGYEGSLVSVGNQGQERIERESTEEETHETFLKFKFROFOFJIFJFINFIFRAFRGUFGFPYFPFATFTFGABGAGMBGMGEOGEDEUDEGHAGHGIBGIGRCGRGRLGLGRDGDGLPGPGUMGUGTMGTGINGNGNBGWGUYGYHTIHTHMDHMVATVAHNDHNHKGHKHUNHUISLISINDINIDNIDIRNIRIRQIQIRLIEISRILITAITJAMJMJPNJPJORJOKAZKZKENKEKIRKIPRKKPKORKRKWTKWKGZKGLAOLALVALVLBNLBLSOLSLBRLRLBYLYLIELILTULTLUXLUMACMOMDGMGMWIMWMYSMYMDVMVMLIMLMLTMTMHLMHMTQMQMRTMRMUSMUMYTYTMEXMXFSMFMMDAMDMCOMCMNGMNMSRMSMARMAMOZMZMMRMMNAMNANRUNRNPLNPNLDNLNCLNCNZLNZNICNINERNENGANGNIUNUNFKNFMNPMPMKDMKNORNOOMNOMPAKPKPLWPWPSEPSPANPAPNGPGPRYPYPERPEPHLPHPCNPNPOLPLPRTPTPRIPRQATQAREUREROURORUSRURWARWSHNSHKNAKNLCALCSPMPMVCTVCWSMWSSMRSMSTPSTSAUSASENSNSYCSCSLESLSGPSGSVKSKSVNSISLBSBSOMSOZAFZASGSGSESPESLKALKSDNSDSURSRSJMSJSWZSZSWESECHECHSYRSYTWNTWTJKTJTZATZTHATHTLSTLTGOTGTKLTKTONTOTTOTTTUNTNTURTRTKMTMTCATCTUVTVUGAUGUKRUAAREAEGBRGBUSAUSUMIUMURYUYUZBUZVUTVUVENVEVNMVNVGBVGVIRVIWLFWFESHEHYEMYEZMBZMZWEZWALAAXBESBQCUWCWGGYGGIMNIMJEYJEMNEMEBLMBLMAFMFSRBRSSXMSXSSDSSXKKXK'; const m = {}; for (let i = 0; i < s.length; i += 5) m[s.slice(i, i + 3)] = s.slice(i + 3, i + 5); return m; })();
   const WINDOWS = [24, 168, 720, 0];      // 時間範圍（小時）；0 代表不限
   const RECENT_MS = 6 * 3600e3;           // 多久以內算「剛發生」
   const NEW_MS = 15 * 60e3;               // 開著頁面時新出現的項目，標示「新」多久
 
+  const A2TO3 = Object.fromEntries(Object.entries(ISO3TO2).map(([a3, a2]) => [a2, a3]));
+  const normName = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\bthe\b/g, ' ').replace(/\s+/g, ' ').trim();
+
   // ================= 狀態 =================
   const root = document.documentElement;
   const state = {
-    lang: root.dataset.lang, theme: root.dataset.theme, tab: 'brief', domains: new Set(['natural', 'security']), minSev: 0, hours: 0,
+    lang: root.dataset.lang, theme: root.dataset.theme, tab: 'brief', domains: new Set(['natural', 'security', 'cyber']), advisory: true, country: null, minSev: 0, hours: 0,
     health: null, events: [], items: [], indicators: [], econId: null, econQuery: '', loaded: false, syncedAt: 0, failed: false,
     firstSeen: new Map(), primed: false, selected: null, legendOpen: true,
   };
@@ -512,8 +574,9 @@
       ...metaOf(r).map((m) => `<span>${esc(m)}</span>`),
     ].join('');
     const lead = opts.noBadge ? '' : sevBadge(r.severity, r.kind ? isRing(r) : false);
-    const ev = r.lat != null ? ` data-ev="${esc(r.id)}" tabindex="0"` : '';
-    const title = r.lat != null || !safeUrl(r.url) ? esc(titleOf(r, opts)) : link(titleOf(r, opts), r.url);
+    const onMap = r.lat != null || ((r.source === 'ioda_outages' || r.source === 'ripe_routing') && byA3.has(A2TO3[r.extra?.country]));
+    const ev = onMap ? ` data-ev="${esc(r.id)}" tabindex="0"` : '';
+    const title = onMap || !safeUrl(r.url) ? esc(titleOf(r, opts)) : link(titleOf(r, opts), r.url);
     return `<li${ev}>${lead}<div><p class="t">${title}</p><p class="m">${tags}${meta}</p></div><span class="when">${esc(ago(r.time))}</span></li>`;
   }
   const list = (rows, opts = {}) => (rows.length ? `<ul class="list${opts.noBadge ? ' plain' : ''}">${rows.map((r) => row(r, opts)).join('')}</ul>` : empty(opts.emptyMsg));
@@ -523,6 +586,80 @@
 
   // ================= 地圖 =================
   let map = null, base = null, grid = null, night = null, termLine = null, dots = null, pulses = null, reticle = null; const markers = new Map();
+  let baseR = null, advLayer = null, selLayer = null, countries = [];
+  const byA3 = new Map();
+  // 國名索引：英文國名（Intl）、國界資料的名稱與 ALIAS，統一正規化後對到 ISO3
+  let nameIdx = null;
+  function nameIndex() {
+    if (nameIdx) return nameIdx;
+    nameIdx = new Map(Object.entries(ALIAS).map(([k, v]) => [normName(k), v]));
+    let en = null; try { en = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
+    for (const [a3, a2] of Object.entries(ISO3TO2)) { try { const nm = en && en.of(a2); if (nm && nm !== a2 && !nameIdx.has(normName(nm))) nameIdx.set(normName(nm), a3); } catch (e) {} }
+    for (const f of countries) if (f.a3 && !nameIdx.has(normName(f.properties.name))) nameIdx.set(normName(f.properties.name), f.a3);
+    return nameIdx;
+  }
+  function a3FromName(name) {
+    if (!name) return null;
+    const idx = nameIndex();
+    const tries = [name, name.replace(/\s*\([^)]*\)/g, ''), (name.match(/\(([^)]*)\)/) || [])[1], name.split(',').reverse().join(' ')];
+    for (const t of tries) { const k = normName(t); if (k && idx.has(k)) return idx.get(k); }
+    return null;
+  }
+  // 各國英文名稱（含別名），用來比對新聞標題
+  function englishNames(a3) {
+    const out = new Set();
+    for (const [k, v] of nameIndex()) if (v === a3 && k.length >= 4) out.add(k);
+    return [...out];
+  }
+  // ---- 幾何：點是否在國界內、國家中心 ----
+  function ringArea(ring) { let a = 0; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += (ring[j][0] + ring[i][0]) * (ring[j][1] - ring[i][1]); return a / 2; }
+  function inRing(ring, x, y) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+  const polys = (f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates);
+  function prepCountry(f) {
+    const id = f.id != null ? String(f.id).padStart(3, '0') : null;
+    f.a3 = (id && NUM3[id]) || NAME3[f.properties.name] || null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, best = null, bestA = 0;
+    for (const p of polys(f)) {
+      for (const [x, y] of p[0]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const a = Math.abs(ringArea(p[0])); if (a > bestA) { bestA = a; best = p[0]; }
+    }
+    f.bbox = [x0, y0, x1, y1];
+    // 最大一塊陸地的幾何中心，作為以國家為單位的資料（網路中斷）在地圖上的位置
+    let cx = 0, cy = 0, A = 0;
+    for (let i = 0, j = best.length - 1; i < best.length; j = i++) { const c = best[j][0] * best[i][1] - best[i][0] * best[j][1]; A += c; cx += (best[j][0] + best[i][0]) * c; cy += (best[j][1] + best[i][1]) * c; }
+    f.center = A ? [cy / (3 * A), cx / (3 * A)] : [(y0 + y1) / 2, (x0 + x1) / 2];
+    if (f.a3 && !byA3.has(f.a3)) byA3.set(f.a3, f);
+  }
+  function contains(f, lat, lon) {
+    for (const x of [lon, lon + 360, lon - 360]) {
+      if (x < f.bbox[0] || x > f.bbox[2] || lat < f.bbox[1] || lat > f.bbox[3]) continue;
+      for (const p of polys(f)) if (inRing(p[0], x, lat) && !p.slice(1).some((h) => inRing(h, x, lat))) return true;
+    }
+    return false;
+  }
+  const countryAt = (lat, lon) => countries.find((f) => contains(f, lat, lon)) || null;
+  // 以國家為單位的網路資料（IODA、RIPE），放在該國中心
+  function cyberPoints() {
+    const out = [];
+    for (const r of state.items) {
+      if (r.source !== 'ioda_outages' && r.source !== 'ripe_routing') continue;
+      const f = byA3.get(A2TO3[r.extra?.country]); if (!f) continue;
+      out.push({ ...r, lat: f.center[0], lon: f.center[1], domain: 'cyber', point: true });
+    }
+    return out;
+  }
+  const usAdvisories = () => {
+    const m = new Map();
+    for (const r of itemsOf('advisories_us')) { const a3 = a3FromName(r.extra?.country || r.title); if (a3 && (!m.has(a3) || m.get(a3).severity < r.severity)) m.set(a3, r); }
+    return m;
+  };
   const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
   function decodeTopo(topo, name) {
     const t = topo.transform; const arcs = topo.arcs.map((arc) => {
@@ -534,7 +671,7 @@
     const ring = (ids) => { const pts = []; ids.forEach((i, k) => { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i]; pts.push(...(k ? a.slice(1) : a)); }); return unwrap(pts); };
     const geom = (g) => g.type === 'Polygon' ? { type: 'Polygon', coordinates: g.arcs.map(ring) }
       : g.type === 'MultiPolygon' ? { type: 'MultiPolygon', coordinates: g.arcs.map((p) => p.map(ring)) } : null;
-    return topo.objects[name].geometries.map((g) => ({ type: 'Feature', properties: g.properties || {}, geometry: geom(g) })).filter((f) => f.geometry);
+    return topo.objects[name].geometries.map((g) => ({ type: 'Feature', id: g.id, properties: g.properties || {}, geometry: geom(g) })).filter((f) => f.geometry);
   }
   // 太陽直射點（度）。低精度公式，誤差遠小於地圖上看得出來的程度。
   function subsolar(date) {
@@ -572,7 +709,8 @@
     // 由下而上：國界與經緯網 → 夜間陰影 → 事件標記 → 擴散圈與選取框
     map.createPane('base').style.zIndex = 200; map.createPane('night').style.zIndex = 250;
     const top = map.createPane('pulse'); top.style.zIndex = 450; top.style.pointerEvents = 'none';
-    const baseR = L.canvas({ pane: 'base', padding: .5 }), nightR = L.canvas({ pane: 'night', padding: .5 });
+    baseR = L.canvas({ pane: 'base', padding: .5 }); const nightR = L.canvas({ pane: 'night', padding: .5 });
+    map.createPane('hl').style.zIndex = 260; map.getPane('hl').style.pointerEvents = 'none';
     const lines = [];
     for (let lon = -180; lon <= 180; lon += 30) lines.push([[-80, lon], [85, lon]]);
     for (let lat = -60; lat <= 60; lat += 30) lines.push([[lat, -220], [lat, 220]]);
@@ -581,10 +719,26 @@
     termLine = L.polyline(terminator(new Date()).pts, { renderer: nightR, interactive: false, ...termStyle() }).addTo(map);
     dots = L.layerGroup().addTo(map); pulses = L.layerGroup().addTo(map);
     fetch('/assets/countries-50m.json').then((r) => r.json()).then((topo) => {
-      base = L.geoJSON(decodeTopo(topo, 'countries'), { renderer: baseR, interactive: false, style: landStyle }).addTo(map);
-      grid.bringToFront();
+      countries = decodeTopo(topo, 'countries'); countries.forEach(prepCountry); nameIdx = null;
+      base = L.geoJSON(countries, { renderer: baseR, interactive: false, style: landStyle }).addTo(map);
+      grid.bringToFront(); drawMarkers();
     }).catch(() => { /* 沒有國界時地圖仍可用 */ });
-    map.on('mousemove', (ev) => { const c = $('coords'); c.style.display = 'block'; c.textContent = fmtCoord(ev.latlng.lat, ((ev.latlng.lng + 540) % 360 + 360) % 360 - 180); });
+    let hoverRaf = 0;
+    map.on('mousemove', (ev) => {
+      cancelAnimationFrame(hoverRaf);
+      hoverRaf = requestAnimationFrame(() => {
+        const lat = ev.latlng.lat, lon = ((ev.latlng.lng + 540) % 360 + 360) % 360 - 180;
+        const f = countryAt(lat, lon); const c = $('coords'); c.style.display = 'block';
+        c.textContent = fmtCoord(lat, lon) + (f ? `  ${country(f.a3, f.properties.name)}` : '');
+        $('map').style.cursor = f ? 'pointer' : '';
+      });
+    });
+    // 點國家：右側面板改顯示該國狀況。標記本身的點擊不會傳到這裡（bubblingMouseEvents: false）
+    map.on('click', (ev) => {
+      const lon = ((ev.latlng.lng + 540) % 360 + 360) % 360 - 180;
+      const f = countryAt(ev.latlng.lat, lon);
+      if (f) openCountry(f);
+    });
     map.on('mouseout', () => { $('coords').style.display = 'none'; });
     map.on('popupopen', (ev) => select(ev.popup._source));
     map.on('popupclose', () => select(null));
@@ -606,7 +760,8 @@
     reticle = L.marker(marker.getLatLng(), { pane: 'pulse', interactive: false, keyboard: false, icon: L.divIcon({ className: 'reticle', iconSize: [40, 40], iconAnchor: [20, 20],
       html: '<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M2 12V2h10M28 2h10v10M38 28v10H28M12 38H2V28" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' }) }).addTo(map);
   }
-  const visibleEvents = () => evs().filter((e) => state.domains.has(e.domain) && e.severity >= state.minSev);
+  const mapEvents = () => [...state.events, ...cyberPoints()];
+  const visibleEvents = () => mapEvents().filter(inWindow).filter((e) => state.domains.has(e.domain) && e.severity >= state.minSev);
   function popupHtml(e) {
     const meta = [kindText(e.kind), short(e.source), ...metaOf(e)].filter(Boolean).map((m) => `<span>${esc(m)}</span>`).join('');
     const own = ['taiwan_mnd', 'usni_fleet', 'ucdp_events'].includes(e.source);
@@ -619,13 +774,20 @@
   function drawMarkers() {
     if (!map) return;
     const openId = state.selected && [...markers].find(([, m]) => m === state.selected)?.[0];
-    dots.clearLayers(); pulses.clearLayers(); markers.clear();
+    dots.clearLayers(); pulses.clearLayers(); markers.clear(); drawAdvisory(); drawSelection();
     const ring = css('--marker-ring'); const col = [0, 1, 2, 3, 4].map((i) => css('--s' + i));
     for (const e of [...visibleEvents()].sort((a, b) => a.severity - b.severity)) {
       const s = Math.min(4, e.severity | 0); const r = RADIUS[s];
+      if (e.domain === 'cyber') { // 網路資料以方形標記，和天災（實心圓）、安全（空心圓）區分
+        const d = Math.round(r * 2 + 1);
+        const m = L.marker([e.lat, e.lon], { keyboard: false, riseOnHover: true, icon: L.divIcon({ className: 'mk-sq', iconSize: [d, d], html: `<i style="--c:${col[s]}"></i>` }) })
+          .bindPopup(() => popupHtml(e), { maxWidth: 320, offset: [0, -2] }).bindTooltip(() => esc(titleOf(e)), { direction: 'top', offset: [0, -6] });
+        m.addTo(dots); markers.set(e.id, m);
+        continue;
+      }
       const opt = isRing(e)
-        ? { radius: r, color: col[s], weight: 2.5, fill: true, fillColor: col[s], fillOpacity: .1, opacity: s < 2 ? .8 : 1, className: 'mk' + s }
-        : { radius: r, color: ring, weight: 1, fillColor: col[s], fillOpacity: s < 2 ? .7 : .95, className: 'mk' + s };
+        ? { radius: r, color: col[s], weight: 2.5, fill: true, fillColor: col[s], fillOpacity: .1, opacity: s < 2 ? .8 : 1, className: 'mk' + s, bubblingMouseEvents: false }
+        : { radius: r, color: ring, weight: 1, fillColor: col[s], fillOpacity: s < 2 ? .7 : .95, className: 'mk' + s, bubblingMouseEvents: false };
       const m = L.circleMarker([e.lat, e.lon], opt).bindPopup(() => popupHtml(e), { maxWidth: 320 }).bindTooltip(() => esc(titleOf(e)), { direction: 'top', offset: [0, -6] });
       m.addTo(dots); markers.set(e.id, m);
       if (ageMs(e) <= RECENT_MS) {
@@ -635,11 +797,26 @@
     // 重畫後保留原本開著的彈出視窗
     if (openId && markers.has(openId)) markers.get(openId).openPopup(); else select(null);
   }
+  // 旅遊警示圖層：美國國務院第 3、4 級的國家整國上色，在國界之上、事件標記之下
+  function drawAdvisory() {
+    if (advLayer) { advLayer.remove(); advLayer = null; }
+    if (!state.advisory || !countries.length || !baseR) return;
+    const adv = usAdvisories(); const dark = state.theme === 'dark';
+    const feats = countries.filter((f) => f.a3 && (adv.get(f.a3)?.severity || 0) >= 3);
+    advLayer = L.geoJSON(feats, { renderer: baseR, interactive: false, style: (f) => ({ stroke: false, fillColor: css('--s' + Math.min(4, adv.get(f.a3).severity)), fillOpacity: dark ? .3 : .26 }) }).addTo(map);
+    grid.bringToFront();
+  }
+  // 目前開啟的國家：外框描邊
+  function drawSelection() {
+    if (selLayer) { selLayer.remove(); selLayer = null; }
+    if (!state.country || !map) return;
+    selLayer = L.geoJSON(state.country, { pane: 'hl', interactive: false, style: () => ({ fill: false, color: css('--ink'), weight: 1.8, opacity: .9 }) }).addTo(map);
+  }
   function focusEvent(id) {
     if (!map) return;
     const m = markers.get(id);
     if (!m) { // 被篩選掉的事件：先把它的圖層、等級與時間範圍打開
-      const e = state.events.find((x) => x.id === id); if (!e) return;
+      const e = mapEvents().find((x) => x.id === id); if (!e) return;
       state.domains.add(e.domain); state.minSev = 0; if (!inWindow(e)) state.hours = 0;
       drawControls(); drawMarkers();
       if (!markers.has(id)) return;
@@ -653,7 +830,7 @@
   function drawControls() {
     const t = L10N();
     $('layers').setAttribute('aria-label', t.layerLabel); $('minsev').setAttribute('aria-label', t.sevLabel); $('window').setAttribute('aria-label', t.windowLabel);
-    $('layers').innerHTML = ['natural', 'security'].map((d) => `<button type="button" data-layer="${d}" aria-pressed="${state.domains.has(d)}">${esc(t.dom[d])}</button>`).join('');
+    $('layers').innerHTML = ['natural', 'security', 'cyber', 'advisory'].map((d) => `<button type="button" data-layer="${d}" aria-pressed="${d === 'advisory' ? state.advisory : state.domains.has(d)}">${esc(t.layerNames[d])}</button>`).join('');
     $('minsev').innerHTML = [0, 2, 3].map((v, i) => `<button type="button" data-min="${v}" aria-pressed="${state.minSev === v}">${esc(t.minsev[i])}</button>`).join('');
     $('window').innerHTML = WINDOWS.map((h, i) => `<button type="button" data-hours="${h}" aria-pressed="${state.hours === h}">${esc(t.windows[i])}</button>`).join('');
     const sz = [7, 9, 12, 15, 19];
@@ -661,8 +838,9 @@
     $('legend').innerHTML = `<button type="button" class="lg-toggle" aria-expanded="${state.legendOpen}" aria-label="${esc(state.legendOpen ? t.legendHide : t.legendShow)}">`
       + `<span>${esc(t.legend)}</span><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>`
       + `<div class="lg-body"><div class="row">${[4, 3, 2, 1, 0].map((s) => `<span><i class="sw" style="width:${sz[s]}px;height:${sz[s]}px;background:var(--s${s})"></i>${esc(t.sev[s])}</span>`).join('')}</div>`
-      + `<div class="row"><span><i class="sw" style="width:11px;height:11px;background:var(--s2)"></i>${esc(t.legendShape[0])}</span><span><i class="sw ring" style="width:11px;height:11px;border-color:var(--s2)"></i>${esc(t.legendShape[1])}</span>`
-      + `<span><i class="sw ping" style="width:7px;height:7px"></i>${esc(t.legendPulse)}</span><span><i class="sw night" style="width:14px;height:10px"></i>${esc(t.legendNight)}</span></div></div>`;
+      + `<div class="row"><span><i class="sw" style="width:11px;height:11px;background:var(--s2)"></i>${esc(t.legendShape[0])}</span><span><i class="sw ring" style="width:11px;height:11px;border-color:var(--s2)"></i>${esc(t.legendShape[1])}</span><span><i class="sw sq" style="width:10px;height:10px;background:var(--s2)"></i>${esc(t.legendShape[2])}</span>`
+      + `<span><i class="sw ping" style="width:7px;height:7px"></i>${esc(t.legendPulse)}</span><span><i class="sw night" style="width:14px;height:10px"></i>${esc(t.legendNight)}</span></div>`
+      + `<div class="row"><span><i class="sw adv" style="width:14px;height:10px;background:linear-gradient(90deg,var(--s3) 50%,var(--s4) 50%);opacity:.55"></i>${esc(t.legendAdv)}</span><span>${esc(t.legendClick)}</span></div></div>`;
   }
 
   // ================= 總覽 =================
@@ -706,7 +884,7 @@
   // ================= 分頁內容 =================
   const TABS = ['brief', 'natural', 'security', 'economy', 'cyber', 'news', 'sources'];
   function drawTabs() {
-    $('tabs').innerHTML = TABS.map((k) => `<button role="tab" type="button" id="tab-${k}" data-tab="${k}" aria-selected="${state.tab === k}" tabindex="${state.tab === k ? 0 : -1}">${esc(L10N().tabs[k])}</button>`).join('');
+    $('tabs').innerHTML = TABS.map((k) => `<button role="tab" type="button" id="tab-${k}" data-tab="${k}" aria-selected="${state.tab === k && !state.country}" tabindex="${state.tab === k ? 0 : -1}">${esc(L10N().tabs[k])}</button>`).join('');
     $('panel').setAttribute('aria-labelledby', 'tab-' + state.tab);
   }
   const render = {
@@ -821,6 +999,56 @@
     },
   };
 
+  // ================= 國家頁 =================
+  function renderCountry(f) {
+    const t = L10N(); const c = t.ctry; const a3 = f.a3; const a2 = a3 && ISO3TO2[a3];
+    const name = a3 ? country(a3, f.properties.name) : f.properties.name;
+    let html = `<div class="c-head"><h2>${esc(name)}${a3 ? `<small>${esc(a3)}</small>` : ''}</h2><button type="button" class="c-close" aria-label="${esc(c.closeLabel)}">${esc(c.close)}</button></div>`;
+    if (!a3) return html + empty(c.noCode);
+    // 旅遊警示
+    const us = usAdvisories().get(a3);
+    const uk = itemsOf('advisories_uk').find((r) => a3FromName(r.extra?.country || r.title) === a3);
+    html += `<h2>${esc(c.adv)}</h2>`;
+    if (us || uk) {
+      html += '<div class="adv">';
+      if (us) { const lv = Math.min(4, us.severity | 0); html += `${sevBadge(lv)}<div><p>${link(c.usAdv(lv), us.url)}</p><p class="m">${esc(c.usLevels[lv] || '')}　${esc(ago(us.time))}</p></div>`; }
+      if (uk) html += `<span></span><div><p>${link(c.ukAdv, uk.url)}</p><p class="m">${esc(c.ukUpdated(ago(uk.time)))}${uk.summary ? `　${esc(uk.summary.length > 160 ? uk.summary.slice(0, 159) + '…' : uk.summary)}` : ''}</p></div>`;
+      html += '</div>';
+    } else html += empty(c.advNone);
+    // 國界內的事件（天災、安全；依目前時間範圍）
+    const inside = evs().filter((e) => (e.domain === 'natural' || e.domain === 'security') && contains(f, e.lat, e.lon)).sort(bySevTime);
+    html += h2(c.events, esc(c.eventsSub(inside.length, !!state.hours))) + (inside.length ? `<div class="segbar">${segBar(inside)}</div>` : '') + list(inside.slice(0, 30), { emptyMsg: state.hours ? t.noneWindow : t.none });
+    // 網路
+    const net = state.items.filter((r) => (r.source === 'ioda_outages' || r.source === 'ripe_routing') && r.extra?.country === a2).sort(bySevTime);
+    if (net.length) html += h2(c.cyber) + list(net);
+    if (a3 === 'TWN' && itemsOf('taiwan_mnd').length) html += h2(c.mnd, srcLine('taiwan_mnd')) + list(itemsOf('taiwan_mnd').sort(byTime).slice(0, 7));
+    // 指標：每個指標取最新一期（IMF 優先顯示今年的預測）
+    const thisYear = String(new Date().getFullYear()); const ccy = CCY[a3];
+    const latest = new Map();
+    for (const i of state.indicators) {
+      const hit = i.country === a3 || (i.source === 'bis_policy_rates' && (i.country === a2 || (i.country === 'XM' && EURO.has(a3)))) || (i.source === 'ecb_fx' && ccy && i.country === ccy);
+      if (!hit) continue;
+      const p = latest.get(i.id);
+      const better = !p || (i.source === 'imf_weo' ? (i.period === thisYear || (p.period !== thisYear && i.period > p.period)) : i.period > p.period);
+      if (better) latest.set(i.id, i);
+    }
+    const order = ['imf_weo', 'worldbank', 'bis_policy_rates', 'ecb_fx', 'ember_electricity', 'unhcr_displacement'];
+    const inds = [...latest.values()].sort((a, b) => order.indexOf(a.source) - order.indexOf(b.source) || a.id.localeCompare(b.id));
+    if (inds.length) {
+      html += h2(c.ind) + `<table><tr><th>${esc(c.indCols[0])}</th><th class="num">${esc(c.indCols[1])}</th><th class="num">${esc(c.indCols[2])}</th></tr>${inds.map((i) => {
+        let label = state.lang === 'zh' ? i.label : i.label_en || i.label;
+        if (i.source === 'ecb_fx') label = c.fx(currencyNames?.of(i.country) || i.country);
+        if (i.source === 'bis_policy_rates' && i.country === 'XM') label += state.lang === 'zh' ? '（歐元區）' : ' (euro area)';
+        return `<tr><td>${esc(label)}<p class="m"><span>${esc(short(i.source))}</span></p></td><td class="num figure">${esc(fmtValue(i.value, i.unit))}</td><td class="num nowrap">${esc(i.period)}</td></tr>`;
+      }).join('')}</table>`;
+    }
+    // 新聞：標題裡出現這個國家的英文名稱
+    const names = englishNames(a3).map((nm) => new RegExp(`\\b${nm.replace(/ /g, '[^a-z0-9]+')}\\b`, 'i'));
+    const news = names.length ? itemsOf('news_wires').filter((r) => { const tt = normName(r.title); return names.some((re) => re.test(tt)); }).sort(byTime).slice(0, 12) : [];
+    if (news.length) html += h2(c.news, esc(c.newsSub)) + list(news, { noBadge: true });
+    return html;
+  }
+
   // ================= 繪製 =================
   function drawChrome() {
     const t = L10N();
@@ -846,13 +1074,19 @@
   }
   function drawPanel() {
     const panel = $('panel'); const keep = document.activeElement?.id === 'econq';
-    panel.innerHTML = render[state.tab]();
+    panel.innerHTML = state.country ? renderCountry(state.country) : render[state.tab]();
     if (keep) { const el = $('econq'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
   }
   function drawAll() { n = (v) => L10N().n(v); makeFormatters(); drawChrome(); drawControls(); drawOverview(); drawTabs(); drawPanel(); drawMarkers(); }
 
   // ================= 互動 =================
+  function openCountry(f) {
+    state.country = f; drawTabs(); drawSelection(); $('panel').scrollTop = 0; drawPanel();
+    if (matchMedia('(max-width: 860px)').matches) document.querySelector('aside').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function closeCountry() { state.country = null; drawTabs(); drawSelection(); $('panel').scrollTop = 0; drawPanel(); }
   function setTab(tab, focus) {
+    state.country = null; drawSelection();
     state.tab = tab; drawTabs(); drawOverview(); $('panel').scrollTop = 0; drawPanel();
     if (focus) $('tab-' + tab).focus();
   }
@@ -866,12 +1100,13 @@
   $('overview').addEventListener('click', (ev) => {
     const g = ev.target.closest('[data-domain]'); if (!g) return;
     const d = g.dataset.domain;
-    if (d === 'natural' || d === 'security') { state.domains = new Set([d]); drawControls(); drawMarkers(); }
+    if (d === 'natural' || d === 'security' || d === 'cyber') { state.domains = new Set([d]); drawControls(); drawMarkers(); }
     setTab(d);
   });
   $('layers').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-layer]'); if (!b) return;
-    const d = b.dataset.layer; state.domains.has(d) ? state.domains.delete(d) : state.domains.add(d);
+    const d = b.dataset.layer;
+    if (d === 'advisory') state.advisory = !state.advisory; else state.domains.has(d) ? state.domains.delete(d) : state.domains.add(d);
     drawControls(); drawMarkers();
   });
   $('minsev').addEventListener('click', (ev) => { const b = ev.target.closest('[data-min]'); if (!b) return; state.minSev = Number(b.dataset.min); drawControls(); drawMarkers(); });
@@ -879,11 +1114,13 @@
     const b = ev.target.closest('[data-hours]'); if (!b) return;
     state.hours = Number(b.dataset.hours); drawControls(); drawOverview(); drawMarkers(); drawPanel();
   });
-  $('panel').addEventListener('click', (ev) => { if (ev.target.closest('a')) return; const li = ev.target.closest('li[data-ev]'); if (li) focusEvent(li.dataset.ev); });
+  $('panel').addEventListener('click', (ev) => { if (ev.target.closest('.c-close')) { closeCountry(); $('tab-' + state.tab)?.focus(); return; } if (ev.target.closest('a')) return; const li = ev.target.closest('li[data-ev]'); if (li) focusEvent(li.dataset.ev); });
   $('panel').addEventListener('keydown', (ev) => { if (ev.key !== 'Enter') return; const li = ev.target.closest('li[data-ev]'); if (li) focusEvent(li.dataset.ev); });
   $('panel').addEventListener('change', (ev) => { if (ev.target.id === 'econsel') { state.econId = ev.target.value; drawPanel(); } });
   $('panel').addEventListener('input', (ev) => { if (ev.target.id === 'econq') { state.econQuery = ev.target.value; drawPanel(); } });
   $('health').addEventListener('click', () => setTab('sources'));
+  addEventListener('keydown', (ev) => { if (ev.key === 'Tab') root.classList.add('kbd'); }, true);
+  addEventListener('pointerdown', () => root.classList.remove('kbd'), true);
   $('legend').addEventListener('click', (ev) => {
     if (!ev.target.closest('.lg-toggle')) return;
     state.legendOpen = !state.legendOpen; save('legend', state.legendOpen ? 'open' : 'closed');
