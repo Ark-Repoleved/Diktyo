@@ -2,6 +2,7 @@
 //! 只保留政府、國際組織與大型穩定來源；單一執行檔，內含抓取、快取、REST API 與網頁地圖。
 
 mod api;
+mod dotenv;
 mod http;
 mod model;
 mod scheduler;
@@ -20,16 +21,28 @@ fn env(key: &str) -> Option<String> {
 
 fn print_help() {
     println!(
-        "ΔΙΚΤΥΟ (diktyo) {}\n\n用法：\n  diktyo            啟動服務（抓取 + API + 網頁）\n  diktyo --once     每個來源各抓一次，印出結果後結束\n  diktyo --list     列出所有來源\n\n環境變數：\n  DIKTYO_BIND        監聽位址（預設 127.0.0.1:8080）\n  DIKTYO_DATA_DIR    快取目錄（預設 ./data；設為 none 則不落地）\n  DIKTYO_USER_AGENT  對外請求的 User-Agent，建議附上聯絡信箱（NOAA 要求）\n  DIKTYO_DISABLE     要停用的來源 id，以逗號分隔\n  DIKTYO_NO_FETCH    設為 1 時不對外抓取，只提供磁碟快取\n  UCDP_ACCESS_TOKEN  UCDP 存取權杖；沒設定時 ucdp_events 停用",
+        "ΔΙΚΤΥΟ (diktyo) {}\n\n用法：\n  diktyo            啟動服務（抓取 + API + 網頁）\n  diktyo --once     每個來源各抓一次，印出結果後結束\n  diktyo --list     列出所有來源\n\n環境變數：\n  DIKTYO_BIND        監聽位址（預設 127.0.0.1:8080）\n  DIKTYO_DATA_DIR    快取目錄（預設 ./data；設為 none 則不落地）\n  DIKTYO_USER_AGENT  對外請求的 User-Agent，建議附上聯絡信箱（NOAA 要求）\n  DIKTYO_DISABLE     要停用的來源 id，以逗號分隔\n  DIKTYO_NO_FETCH    設為 1 時不對外抓取，只提供磁碟快取\n  UCDP_ACCESS_TOKEN  UCDP 存取權杖；沒設定時 ucdp_events 停用\n\n以上變數也可以寫在執行檔旁（或目前目錄）的 .env 檔，一行一個 KEY=VALUE；\n系統裡已經設定的變數優先。",
         env!("CARGO_PKG_VERSION")
     );
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
+    // 先讀 .env，再啟動 tokio：設定環境變數必須在其他執行緒出現之前完成
+    let dotenv = dotenv::load();
+    tokio::runtime::Builder::new_multi_thread().enable_all().build().context("無法建立 tokio 執行環境")?.block_on(run(dotenv))
+}
+
+async fn run(dotenv: Vec<dotenv::Loaded>) -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
+    for d in &dotenv {
+        // 只記變數數量，不記名稱與值，避免權杖出現在日誌裡
+        tracing::info!("已讀取 {}：設定 {} 個變數，{} 個已在系統中設定而略過", d.path.display(), d.set, d.skipped_existing);
+        if !d.bad_lines.is_empty() {
+            tracing::warn!("{} 有格式不對的行，已略過：第 {:?} 行", d.path.display(), d.bad_lines);
+        }
+    }
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {

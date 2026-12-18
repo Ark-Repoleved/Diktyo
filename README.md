@@ -117,6 +117,16 @@ cargo test                       # parser unit tests
 | `DIKTYO_NO_FETCH` | empty | Set to `1` to fetch nothing and serve only the on-disk cache |
 | `UCDP_ACCESS_TOKEN` | empty | UCDP access token. Without it, `ucdp_events` shows as "key not set" and the other sources are unaffected |
 
+Any of these can also go in a `.env` file next to the executable or in the current directory, one
+`KEY=VALUE` per line; lines starting with `#` are comments. A variable already set in the system wins over
+the file. The log names the file it read and how many variables it set, never their values. `.env` is in
+`.gitignore`, so a token kept there is not committed by accident.
+
+```
+UCDP_ACCESS_TOKEN=your-token
+DIKTYO_BIND=127.0.0.1:8080
+```
+
 ## Data sources
 
 | id | Topic | Publisher | Content | Interval |
