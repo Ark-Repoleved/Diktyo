@@ -318,7 +318,7 @@
         close: '關閉', closeLabel: '關閉國家頁，回到分頁',
         usLevels: ['', '採取一般預防措施', '提高警覺', '重新考慮前往', '請勿前往'], usAdv: (lv) => `美國國務院：第 ${lv} 級`, ukAdv: '英國外交部旅遊建議', ukUpdated: (a) => `${a}更新`,
         advNone: '美國與英國目前都沒有這個國家的旅遊警示資料。', adv: '旅遊警示',
-        events: '國界內的天災與安全事件', eventsSub: (n, w) => `${n} 件${w ? '，依目前的時間範圍' : ''}；落在海上的事件不計入`,
+        events: '國界內的天災與安全事件', eventsSub: (n, w) => `${n} 件${w ? '，依目前的時間範圍（UCDP 不受限）' : ''}；落在海上的事件不計入`,
         cyber: '網路連線', mnd: '共軍臺海周邊動態',
         ind: '經濟與人道指標', indCols: ['指標', '數值', '期間'], fx: (c) => `歐元兌${c}`,
         news: '標題提到這個國家的新聞', newsSub: '依英文國名比對新聞標題，可能有遺漏或誤判。',
@@ -382,7 +382,7 @@
         close: 'Close', closeLabel: 'Close the country view and return to the tabs',
         usLevels: ['', 'Exercise normal precautions', 'Exercise increased caution', 'Reconsider travel', 'Do not travel'], usAdv: (lv) => `US State Department: level ${lv}`, ukAdv: 'UK FCDO travel advice', ukUpdated: (a) => `updated ${a}`,
         advNone: 'Neither the US nor the UK has advisory data for this country right now.', adv: 'Travel advisories',
-        events: 'Hazards and security events within its borders', eventsSub: (n, w) => `${n} events${w ? ' in the current time range' : ''}; events at sea are not counted`,
+        events: 'Hazards and security events within its borders', eventsSub: (n, w) => `${n} events${w ? ' in the current time range (UCDP always shown in full)' : ''}; events at sea are not counted`,
         cyber: 'Internet connectivity', mnd: 'PLA activity around Taiwan',
         ind: 'Economic and humanitarian indicators', indCols: ['Indicator', 'Value', 'Period'], fx: (c) => `EUR to ${c}`,
         news: 'Headlines that name this country', newsSub: 'Matched on the English country name, so some may be missed or mismatched.',
@@ -471,7 +471,7 @@
   // ================= 狀態 =================
   const root = document.documentElement;
   const state = {
-    lang: root.dataset.lang, theme: root.dataset.theme, tab: 'brief', domains: new Set(['natural', 'security', 'cyber']), advisory: true, country: null, minSev: 0, hours: 0,
+    lang: root.dataset.lang, theme: root.dataset.theme, tab: 'brief', domains: new Set(['natural', 'security', 'cyber']), advisory: true, country: null, minSev: 0, hours: 24,
     health: null, events: [], items: [], indicators: [], econId: null, econQuery: '', loaded: false, syncedAt: 0, failed: false,
     firstSeen: new Map(), primed: false, selected: null, legendOpen: true,
   };
@@ -559,6 +559,8 @@
   const inWindow = (r) => !state.hours || ageMs(r) <= state.hours * 3600e3;
   const isNew = (r) => { const t = state.firstSeen.get(r.id); return t && Date.now() - t < NEW_MS; };
   const evs = () => state.events.filter(inWindow);
+  // 右側面板的 UCDP 不跟時間範圍：資料本身就落後數週，套用範圍後幾乎都是空的
+  const isUcdp = (r) => r.source === 'ucdp_events';
 
   // ================= 共用元件 =================
   const sevBadge = (sev, ring) => `<span class="sev${ring ? ' ring' : ''}" style="--c:var(--s${Math.min(4, sev | 0)})">${esc(L10N().sev[Math.min(4, sev | 0)])}</span>`;
@@ -637,14 +639,16 @@
     f.center = A ? [cy / (3 * A), cx / (3 * A)] : [(y0 + y1) / 2, (x0 + x1) / 2];
     if (f.a3 && !byA3.has(f.a3)) byA3.set(f.a3, f);
   }
-  function contains(f, lat, lon) {
-    for (const x of [lon, lon + 360, lon - 360]) {
+  // drawnOnly：只比對實際畫出來的那一份（滑鼠位置）；否則連同 ±360° 的位置一起比對（事件座標）
+  function contains(f, lat, lon, drawnOnly) {
+    for (const x of drawnOnly ? [lon] : [lon, lon + 360, lon - 360]) {
       if (x < f.bbox[0] || x > f.bbox[2] || lat < f.bbox[1] || lat > f.bbox[3]) continue;
       for (const p of polys(f)) if (inRing(p[0], x, lat) && !p.slice(1).some((h) => inRing(h, x, lat))) return true;
     }
     return false;
   }
-  const countryAt = (lat, lon) => countries.find((f) => contains(f, lat, lon)) || null;
+  // 地圖只畫一份世界，所以用滑鼠的原始經度比對，不折回 ±180°；畫面外的空白處不會對到另一側的國家
+  const countryAt = (lat, lon) => countries.find((f) => contains(f, lat, lon, true)) || null;
   // 以國家為單位的網路資料（IODA、RIPE），放在該國中心
   function cyberPoints() {
     const out = [];
@@ -728,15 +732,14 @@
       cancelAnimationFrame(hoverRaf);
       hoverRaf = requestAnimationFrame(() => {
         const lat = ev.latlng.lat, lon = ((ev.latlng.lng + 540) % 360 + 360) % 360 - 180;
-        const f = countryAt(lat, lon); const c = $('coords'); c.style.display = 'block';
+        const f = countryAt(lat, ev.latlng.lng); const c = $('coords'); c.style.display = 'block';
         c.textContent = fmtCoord(lat, lon) + (f ? `  ${country(f.a3, f.properties.name)}` : '');
         $('map').style.cursor = f ? 'pointer' : '';
       });
     });
     // 點國家：右側面板改顯示該國狀況。標記本身的點擊不會傳到這裡（bubblingMouseEvents: false）
     map.on('click', (ev) => {
-      const lon = ((ev.latlng.lng + 540) % 360 + 360) % 360 - 180;
-      const f = countryAt(ev.latlng.lat, lon);
+      const f = countryAt(ev.latlng.lat, ev.latlng.lng);
       if (f) openCountry(f);
     });
     map.on('mouseout', () => { $('coords').style.display = 'none'; });
@@ -817,8 +820,9 @@
     const m = markers.get(id);
     if (!m) { // 被篩選掉的事件：先把它的圖層、等級與時間範圍打開
       const e = mapEvents().find((x) => x.id === id); if (!e) return;
-      state.domains.add(e.domain); state.minSev = 0; if (!inWindow(e)) state.hours = 0;
-      drawControls(); drawMarkers();
+      const widen = !inWindow(e);
+      state.domains.add(e.domain); state.minSev = 0; if (widen) state.hours = 0;
+      drawControls(); drawMarkers(); if (widen) { drawOverview(); drawPanel(); }
       if (!markers.has(id)) return;
       return focusEvent(id);
     }
@@ -930,12 +934,12 @@
         return `<tr><td>${link(`${x.name || ''} (${x.hull || ''})`, i.url)}<p class="m">${esc(tagText('kind:' + (x.kind || '')))}${x.group ? `<span>${esc(x.group)}</span>` : ''}</p></td><td>${esc(x.region || '')}</td><td class="nowrap">${esc(tagText('status:' + (x.status || 'unknown')))}</td></tr>`;
       }).join('')}</table>` : empty();
       const ucdpMeta = sourceMeta('ucdp_events');
-      const ucdp = evs().filter((e) => e.source === 'ucdp_events').sort((a, b) => (b.magnitude || 0) - (a.magnitude || 0)).slice(0, 12);
+      const ucdp = state.events.filter(isUcdp).sort((a, b) => (b.magnitude || 0) - (a.magnitude || 0)).slice(0, 12);
       const adv = itemsOf('advisories_us').filter((i) => i.severity >= 3).sort(bySevTime);
       const displaced = state.indicators.filter((i) => i.id === 'unhcr.displaced_from').sort((a, b) => b.value - a.value).slice(0, 12);
       return h2(t.mnd, srcLine('taiwan_mnd')) + mndTable
         + h2(t.fleet, srcLine('usni_fleet') + `<span>${esc(t.fleetNote)}</span>`) + fleetTable
-        + h2(t.ucdp, srcLine('ucdp_events')) + (ucdpMeta?.status === 'disabled' ? empty(t.ucdpOff) : list(ucdp, { emptyMsg: state.hours ? t.noneWindow : t.none }))
+        + h2(t.ucdp, srcLine('ucdp_events')) + (ucdpMeta?.status === 'disabled' ? empty(t.ucdpOff) : list(ucdp))
         + h2(t.advTitle, esc(t.advSub)) + list(adv.slice(0, 60))
         + h2(t.ukTitle, srcLine('advisories_uk')) + list(itemsOf('advisories_uk').sort(byTime).slice(0, 12), { noBadge: true })
         + h2(t.displaced, srcLine('unhcr_displacement')) + (displaced.length ? `<table><tr><th>${esc(t.displacedCols[0])}</th><th class="num">${esc(t.displacedCols[1])}</th><th class="num">${esc(t.displacedCols[2])}</th></tr>${displaced.map((i) =>
@@ -1015,8 +1019,8 @@
       if (uk) html += `<span></span><div><p>${link(c.ukAdv, uk.url)}</p><p class="m">${esc(c.ukUpdated(ago(uk.time)))}${uk.summary ? `　${esc(uk.summary.length > 160 ? uk.summary.slice(0, 159) + '…' : uk.summary)}` : ''}</p></div>`;
       html += '</div>';
     } else html += empty(c.advNone);
-    // 國界內的事件（天災、安全；依目前時間範圍）
-    const inside = evs().filter((e) => (e.domain === 'natural' || e.domain === 'security') && contains(f, e.lat, e.lon)).sort(bySevTime);
+    // 國界內的事件（天災、安全；依目前時間範圍，UCDP 例外，一律全部列出）
+    const inside = state.events.filter((e) => (isUcdp(e) || inWindow(e)) && (e.domain === 'natural' || e.domain === 'security') && contains(f, e.lat, e.lon)).sort(bySevTime);
     html += h2(c.events, esc(c.eventsSub(inside.length, !!state.hours))) + (inside.length ? `<div class="segbar">${segBar(inside)}</div>` : '') + list(inside.slice(0, 30), { emptyMsg: state.hours ? t.noneWindow : t.none });
     // 網路
     const net = state.items.filter((r) => (r.source === 'ioda_outages' || r.source === 'ripe_routing') && r.extra?.country === a2).sort(bySevTime);
