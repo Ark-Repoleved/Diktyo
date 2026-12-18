@@ -318,7 +318,7 @@
         close: '關閉', closeLabel: '關閉國家頁，回到分頁',
         usLevels: ['', '採取一般預防措施', '提高警覺', '重新考慮前往', '請勿前往'], usAdv: (lv) => `美國國務院：第 ${lv} 級`, ukAdv: '英國外交部旅遊建議', ukUpdated: (a) => `${a}更新`,
         advNone: '美國與英國目前都沒有這個國家的旅遊警示資料。', adv: '旅遊警示',
-        events: '國界內的天災與安全事件', eventsSub: (n, w) => `${n} 件${w ? '，依目前的時間範圍（UCDP 不受限）' : ''}；落在海上的事件不計入`,
+        events: '國界內的天災與安全事件', eventsSub: (n) => `${n} 件；落在海上的事件不計入`,
         cyber: '網路連線', mnd: '共軍臺海周邊動態',
         ind: '經濟與人道指標', indCols: ['指標', '數值', '期間'], fx: (c) => `歐元兌${c}`,
         news: '標題提到這個國家的新聞', newsSub: '依英文國名比對新聞標題，可能有遺漏或誤判。',
@@ -382,7 +382,7 @@
         close: 'Close', closeLabel: 'Close the country view and return to the tabs',
         usLevels: ['', 'Exercise normal precautions', 'Exercise increased caution', 'Reconsider travel', 'Do not travel'], usAdv: (lv) => `US State Department: level ${lv}`, ukAdv: 'UK FCDO travel advice', ukUpdated: (a) => `updated ${a}`,
         advNone: 'Neither the US nor the UK has advisory data for this country right now.', adv: 'Travel advisories',
-        events: 'Hazards and security events within its borders', eventsSub: (n, w) => `${n} events${w ? ' in the current time range (UCDP always shown in full)' : ''}; events at sea are not counted`,
+        events: 'Hazards and security events within its borders', eventsSub: (n) => `${n} events; events at sea are not counted`,
         cyber: 'Internet connectivity', mnd: 'PLA activity around Taiwan',
         ind: 'Economic and humanitarian indicators', indCols: ['Indicator', 'Value', 'Period'], fx: (c) => `EUR to ${c}`,
         news: 'Headlines that name this country', newsSub: 'Matched on the English country name, so some may be missed or mismatched.',
@@ -1021,7 +1021,7 @@
     } else html += empty(c.advNone);
     // 國界內的事件（天災、安全；依目前時間範圍，UCDP 例外，一律全部列出）
     const inside = state.events.filter((e) => (isUcdp(e) || inWindow(e)) && (e.domain === 'natural' || e.domain === 'security') && contains(f, e.lat, e.lon)).sort(bySevTime);
-    html += h2(c.events, esc(c.eventsSub(inside.length, !!state.hours))) + (inside.length ? `<div class="segbar">${segBar(inside)}</div>` : '') + list(inside.slice(0, 30), { emptyMsg: state.hours ? t.noneWindow : t.none });
+    html += h2(c.events, esc(c.eventsSub(inside.length))) + (inside.length ? `<div class="segbar">${segBar(inside)}</div>` : '') + list(inside.slice(0, 30), { emptyMsg: state.hours ? t.noneWindow : t.none });
     // 網路
     const net = state.items.filter((r) => (r.source === 'ioda_outages' || r.source === 'ripe_routing') && r.extra?.country === a2).sort(bySevTime);
     if (net.length) html += h2(c.cyber) + list(net);
